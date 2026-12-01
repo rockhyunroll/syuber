@@ -24,8 +24,9 @@ function save(s: State) {
   }
 }
 
-// 모든 액션 직전에 시연 시계를 실제 시각 + 오프셋으로 맞춘다 (reducer는 s.now만 본다)
-const withClock = (s: State, a: Action) => reduce({ ...s, now: Math.max(s.now, Date.now() + s.clockOffset) }, a);
+/** reducer가 액션을 처리할 때 쓰는 시각. UI 사전 검사도 같은 시각으로 해야 결과가 어긋나지 않는다 */
+export const liveNow = (s: State) => Math.max(s.now, Date.now() + s.clockOffset);
+const withClock = (s: State, a: Action) => reduce({ ...s, now: liveNow(s) }, a);
 
 const Ctx = createContext<{ s: State; dispatch: (a: Action) => void } | null>(null);
 

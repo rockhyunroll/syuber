@@ -44,7 +44,7 @@ function arrivedTwo() {
 
 describe('가입', () => {
   test('학교 메일 + 새 닉네임이면 재학생 계정 생성', () => {
-    const s = run(seed(T0), { type: 'signUp', email: ' New@syuin.ac.kr ', nickname: '새친구' });
+    const s = run(seed(T0), { type: 'signUp', email: ' New@Syuin.AC.kr ', nickname: '새친구' });
     expect(s.users[s.lastId!]).toMatchObject({ email: 'new@syuin.ac.kr', nickname: '새친구', kind: 'student' });
   });
 
@@ -212,6 +212,12 @@ describe('신청·확정·탑승', () => {
     const s2 = run(s, { type: 'cancelRide', rideId });
     expect(s2.bookings[bookingId].status).toBe('canceled_by_driver');
     expect(s2.notifications.at(-1)?.target).toEqual({ screen: 'X2', bookingId });
+  });
+
+  test('탑승 인증 뒤 운행을 취소해도 탑승자가 탑승 중에 갇히지 않는다', () => {
+    const { s, rideId, bookingId } = confirmed();
+    const s2 = run(s, { type: 'verifyCode', rideId, code: s.bookings[bookingId].code! }, { type: 'cancelRide', rideId });
+    expect(s2.bookings[bookingId].status).toBe('canceled_by_driver');
   });
 
   test('응답 없이 출발 시각이 지나면 신청 종료', () => {

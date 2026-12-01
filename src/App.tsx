@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Action } from './domain/reduce';
-import type { Notification } from './domain/types';
+import type { Notification, State } from './domain/types';
 import { DAY } from './domain/config';
 import { hhmm, when } from './format';
 import { HOME, TABS, PhoneProvider, loggedIn, loggedOut, targetMode, targetScreen, type Mode, type PhoneApi, type Session } from './phone';
@@ -15,21 +15,28 @@ interface Ui {
 }
 
 const UI_KEY = 'syuber:ui';
-const loadUi = (): Ui => {
+/** 저장된 화면이 지금 데이터에 없는 사용자·예약·운행을 가리키면 버린다 (데이터만 시드로 다시 시작된 경우) */
+const valid = (s: State, x: Session | null | undefined): x is Session =>
+  !!x?.stack?.length &&
+  (!x.userId || !!s.users[x.userId]) &&
+  x.stack.every((sc) => (!sc.p?.bookingId || !!s.bookings[sc.p.bookingId]) && (!sc.p?.rideId || !!s.rides[sc.p.rideId]));
+
+const loadUi = (s: State): Ui => {
   try {
     const u = JSON.parse(localStorage.getItem(UI_KEY) ?? 'null') as Ui | null;
-    if (u?.main?.stack?.length) return u;
+    if (valid(s, u?.main)) return { main: u!.main, other: valid(s, u!.other) ? u!.other : null };
   } catch {
     /* 기본값 사용 */
   }
   return { main: loggedOut(), other: null };
 };
 
-const defaultMode = (kind: string | undefined): Mode => (kind === 'staff' ? 'driver' : 'rider');
+// 패널에서 계정을 고르면 차량이 있는 계정은 운전자 모드로 연다 (교수는 항상 운전자)
+const defaultMode = (s: State, userId: string): Mode => (s.vehicles[userId] || s.users[userId]?.kind === 'staff' ? 'driver' : 'rider');
 
 export default function App() {
   const { s, dispatch } = useStore();
-  const [ui, setUi] = useState<Ui>(loadUi);
+  const [ui, setUi] = useState<Ui>(() => loadUi(s));
   const pending = useRef<{ origin: Slot | 'panel'; before: number } | null>(null);
 
   useEffect(() => {
@@ -48,15 +55,15 @@ export default function App() {
     dispatch(a);
   };
 
-  // 상대 역할에게 할 일이 생기면 그 사용자의 폰에 해당 화면을 연다 (02 문서 §5)
+  // 상대 역할에게 할 일이 생기면 그 사용자의 폰에 해당 화면을 연다 (02 문서 §5).
+  // 알림이 없는 액션도 상태는 바뀌므로 [s]마다 기록을 비워, 나중의 시간 경과 알림이 엉뚱한 조작으로 처리되지 않게 한다
   useEffect(() => {
     const p = pending.current;
     if (!p) return;
     pending.current = null;
     const fresh = s.notifications.slice(p.before);
-    if (!fresh.length) return;
-    setUi((u) => fresh.reduce((acc, n) => route(acc, n, p.origin), u));
-  }, [s.notifications]);
+    if (fresh.length) setUi((u) => fresh.reduce((acc, n) => route(acc, n, p.origin), u));
+  }, [s]);
 
   const api = (slot: Slot, session: Session): PhoneApi => {
     const set = (f: (x: Session) => Session) => setSession(slot, f);
@@ -79,9 +86,9 @@ export default function App() {
   const users = Object.values(s.users);
   const held = Object.values(s.rides).filter((r) => r.status === 'held');
   const switchMain = (userId: string) =>
-    setUi((u) => ({ ...u, main: userId ? loggedIn(userId, defaultMode(s.users[userId]?.kind)) : loggedOut() }));
+    setUi((u) => ({ ...u, main: userId ? loggedIn(userId, defaultMode(s, userId)) : loggedOut() }));
   const openOther = (userId: string) =>
-    setUi((u) => ({ ...u, other: userId ? loggedIn(userId, defaultMode(s.users[userId]?.kind)) : null }));
+    setUi((u) => ({ ...u, other: userId ? loggedIn(userId, defaultMode(s, userId)) : null }));
 
   return (
     <div className="app">
@@ -172,7 +179,8 @@ function route(u: Ui, n: Notification, origin: Slot | 'panel'): Ui {
   };
   if (u.main.userId === n.userId) return origin === 'main' ? u : { ...u, main: open(u.main) };
   if (u.other?.userId === n.userId) return origin === 'other' ? u : { ...u, other: open(u.other) };
-  return { ...u, other: open(loggedIn(n.userId, mode)) };
+  // 다른 사람이 보고 있는 상대 폰은 빼앗지 않는다. 그 사용자는 알림(종)으로 확인
+  return u.other ? u : { ...u, other: open(loggedIn(n.userId, mode)) };
 }
 
 function Phone({ api, label, other, onClose }: { api: PhoneApi; label: string; other?: boolean; onClose?: () => void }) {

@@ -30,6 +30,7 @@ export type Tone = 'blue' | 'yellow' | 'red' | 'green' | 'gray';
 export function rideBadge(s: State, r: Ride): [string, Tone] {
   switch (r.status) {
     case 'open':
+      if (r.departAt <= s.now) return ['출발 시각 지남', 'gray'];
       if (seatsLeft(s, r) <= 0) return ['마감', 'gray'];
       return r.departAt - s.now <= 30 * 60_000 ? ['출발 임박', 'red'] : ['모집 중', 'yellow'];
     case 'in_progress':

@@ -5,6 +5,7 @@ import { searchRides, seatsLeft } from '../domain/routes';
 import { STATIONS, type DisputeReason, type Station } from '../domain/types';
 import { bookingBadge, dayLabel, hhmm, isActiveBooking, when, won, ymd } from '../format';
 import { usePhone } from '../phone';
+import { liveNow } from '../store';
 import { Avatar, Button, Card, Chip, Choice, Empty, Footer, Header, Icon, Row, RouteLine, Sheet } from '../ui';
 import { myBookings, useBooking } from './hooks';
 
@@ -82,7 +83,7 @@ export function Search() {
       <Header title="카풀 찾기" />
       <div className="body">
         <div className="between">
-          <Choice label="날짜" options={['오늘', '내일'] as const} value={day} onChange={setDay} />
+          <Choice label="날짜" options={['오늘', '내일'] as const} value={day} onChange={(d) => { setDay(d); setTime(d === '오늘' ? hhmm(s.now) : '00:00'); }} />
           <label className="field" style={{ flexDirection: 'row', alignItems: 'center' }}>
             <span className="small muted">이후</span>
             <input type="time" value={time} onChange={(e) => setTime(e.target.value)} style={{ padding: '8px 10px' }} aria-label="출발 시각 이후" />
@@ -169,12 +170,12 @@ export function RideDetail() {
 export function Apply() {
   const { s, me, screen, act, push, replace, tab } = usePhone();
   const r = s.rides[screen.p!.rideId];
-  const [pickup, setPickup] = useState<string | null>(null);
-  const [dropoff, setDropoff] = useState<Station | null>(r.stops.length === 1 ? r.terminal : null);
+  const [pickup, setPickup] = useState<string | null>(screen.p?.pickup ?? null);
+  const [dropoff, setDropoff] = useState<Station | null>((screen.p?.dropoff as Station) ?? (r.stops.length === 1 ? r.terminal : null));
   const [needSub, setNeedSub] = useState(false);
   const [err, setErr] = useState('');
   const submit = () => {
-    const e = canRequest(s, me!.id, r.id, dropoff!);
+    const e = canRequest({ ...s, now: liveNow(s) }, me!.id, r.id, dropoff!);
     if (e === 'not_subscribed') return setNeedSub(true);
     if (e === 'full' || e === 'closed') return setErr('방금 좌석이 마감됐어요');
     if (e) return setErr('신청할 수 없는 운행이에요');
@@ -206,7 +207,7 @@ export function Apply() {
       {needSub && (
         <Sheet title="구독이 필요해요" onClose={() => setNeedSub(false)}>
           <p className="muted">카풀 신청은 구독 중인 탑승자만 할 수 있어요. 구독하면 이 화면으로 돌아와요.</p>
-          <Button onClick={() => { setNeedSub(false); push('P1', { returnTo: 'P4' }); }}>구독하러 가기</Button>
+          <Button onClick={() => { setNeedSub(false); replace('P4', { rideId: r.id, pickup: pickup!, dropoff: dropoff! }); push('P1', { returnTo: 'P4' }); }}>구독하러 가기</Button>
           <Button kind="ghost" onClick={() => setNeedSub(false)}>닫기</Button>
         </Sheet>
       )}
@@ -272,7 +273,7 @@ export function Reservation() {
   const [label, tone] = bookingBadge(s, b);
   const canCancel = b.status === 'confirmed' && ride.status === 'open';
   const canArrive = b.status === 'boarded' && ride.status === 'arrived';
-  const revealed = !['requested', 'rejected', 'withdrawn', 'expired'].includes(b.status);
+  const revealed = !!b.code; // 수락받아 코드가 발급된 예약만 번호판 공개
   return (
     <>
       <Header title="예약 상세" />

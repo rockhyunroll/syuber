@@ -5,6 +5,7 @@ import { activeStops, bookingsOf, seatsLeft, stopsFor } from '../domain/routes';
 import { STATIONS, type Station } from '../domain/types';
 import { hhmm, pts, rideBadge, when, ymd } from '../format';
 import { usePhone } from '../phone';
+import { liveNow } from '../store';
 import { Button, Card, Chip, Choice, Empty, Footer, Header, Icon, Row, RouteLine, Sheet } from '../ui';
 import { latestRideOf, ridesOf } from './hooks';
 
@@ -59,7 +60,7 @@ export function PostRide() {
   const [h, m] = time.split(':').map(Number);
   const departAt = new Date(s.now + (day === '내일' ? DAY : 0)).setHours(h || 0, m || 0, 0, 0);
   const post = () => {
-    if (!canPostAt(s, departAt)) return setErr('지난 시각은 고를 수 없어요');
+    if (!canPostAt({ ...s, now: liveNow(s) }, departAt)) return setErr('지난 시각은 고를 수 없어요');
     act({ type: 'postRide', driverId: me!.id, departAt, terminal: terminal!, seatsOpen: seats });
     push('D4');
   };

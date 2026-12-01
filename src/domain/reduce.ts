@@ -30,7 +30,7 @@ export type Action =
 // ---------- 조회 (UI와 사전 조건이 같이 쓴다) ----------
 
 export const SCHOOL_DOMAIN = '@syuin.ac.kr';
-export const isSchoolEmail = (email: string) => /^[^\s@]+@syuin\.ac\.kr$/.test(email.trim());
+export const isSchoolEmail = (email: string) => /^[^\s@]+@syuin\.ac\.kr$/i.test(email.trim());
 export const findUserByEmail = (s: State, email: string) =>
   Object.values(s.users).find((u) => u.email === email.trim().toLowerCase());
 export const nicknameTaken = (s: State, nickname: string) =>
@@ -203,7 +203,7 @@ function step(s: State, a: Action): State {
       if (s.rides[a.rideId]?.status !== 'open') return s;
       s = setRide(s, a.rideId, { status: 'canceled' });
       for (const b of bookingsOf(s, a.rideId)) {
-        if (b.status !== 'requested' && b.status !== 'confirmed') continue;
+        if (!['requested', 'confirmed', 'boarded'].includes(b.status)) continue; // 출발 전이면 탑승 인증한 사람도 취소
         s = setBooking(s, b.id, { status: 'canceled_by_driver' });
         s = notify(s, b.riderId, '운전자가 운행을 취소했어요', { screen: 'X2', bookingId: b.id });
       }
