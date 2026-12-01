@@ -38,7 +38,7 @@ export default function App() {
   const { s, dispatch } = useStore();
   const [ui, setUi] = useState<Ui>(() => loadUi(s));
   const [adj, setAdj] = useSizeAdj();
-  const fit = useFit() * adj;
+  const fit = useFit(ui.other ? 2 : 1) * adj;
   const pending = useRef<{ origin: Slot | 'panel'; before: number } | null>(null);
 
   useEffect(() => {
@@ -196,16 +196,21 @@ function route(u: Ui, n: Notification, origin: Slot | 'panel'): Ui {
   return u.other ? u : { ...u, other: open(loggedIn(n.userId, mode)) };
 }
 
-/** 창 높이에 맞춰 폰 전체를 같은 비율로 축소 (프레임 876px + 위 여백·라벨 44px + 작업 표시줄에 가릴 수 있는 아래 60px) */
-function useFit() {
-  const calc = () => Math.min(1, (window.innerHeight - 104) / 876);
+/**
+ * 창에 맞춰 폰 전체를 같은 비율로 축소.
+ * 높이: 프레임 876px + 위 여백·라벨 44px + 작업 표시줄에 가릴 수 있는 아래 60px
+ * 폭: 폰 n대(417px) + 사이 40px + 패널 260px · 좌우 여백 (창 분할로 좁아져도 겹치지 않게)
+ */
+function useFit(phones: number) {
+  const calc = () => Math.min(1, (window.innerHeight - 104) / 876, (window.innerWidth - 284 - 48 - (phones - 1) * 40) / (phones * 417));
   const [fit, setFit] = useState(calc);
   useEffect(() => {
     const on = () => setFit(calc());
+    on();
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
-  }, []);
-  return fit;
+  }, [phones]);
+  return Math.max(0.3, fit);
 }
 
 const SIZE_KEY = 'syuber:size';

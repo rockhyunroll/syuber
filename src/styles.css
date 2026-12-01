@@ -63,12 +63,6 @@ h1, h2, h3, p { margin: 0; }
 .home-indicator { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: #111; z-index: 30; pointer-events: none; }
 .screen { flex: 1; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; position: relative; }
 
-@media (max-width: 1279px) {
-  .stage.two { position: relative; }
-  .stage.two .phone-wrap:not(.other) .phone-label { visibility: hidden; }
-  .stage.two .phone-wrap.other { position: fixed; inset: 0 260px 0 0; display: flex; justify-content: flex-start; padding-top: 16px; align-items: center; background: rgba(20, 26, 43, .45); z-index: 5; }
-}
-
 /* ---------- 화면 골격 ---------- */
 .hdr { display: flex; align-items: center; gap: 4px; padding: 0 20px 0 14px; height: 56px; flex: none; }
 .hdr.plain { padding-left: 24px; }

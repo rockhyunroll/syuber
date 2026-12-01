@@ -1,4 +1,4 @@
-import { AUTO_CONFIRM_MS, ITEMS, N, REWARD, SUB_DAYS, SUB_PRICE, DAY } from './config';
+import { AUTO_CONFIRM_MS, ITEMS, N, PICKUPS, REWARD, SUB_DAYS, SUB_PRICE, DAY } from './config';
 import { bookingsOf, seatsLeft, stopsFor } from './routes';
 import { seed } from './seed';
 import type { Booking, BookingStatus, DisputeReason, PointEntry, Ride, State, Station, Target } from './types';
@@ -9,9 +9,9 @@ export type Action =
   | { type: 'signUp'; email: string; nickname: string }
   | { type: 'subscribe'; userId: string }
   | { type: 'toggleAutoRenew'; userId: string }
-  | { type: 'postRide'; driverId: string; departAt: number; terminal: Station; seatsOpen: number }
+  | { type: 'postRide'; driverId: string; departAt: number; terminal: Station; seatsOpen: number; meetAt?: string }
   | { type: 'cancelRide'; rideId: string }
-  | { type: 'requestBooking'; riderId: string; rideId: string; pickup: string; dropoff: Station }
+  | { type: 'requestBooking'; riderId: string; rideId: string; dropoff: Station }
   | { type: 'withdrawBooking'; bookingId: string }
   | { type: 'acceptBooking'; bookingId: string }
   | { type: 'rejectBooking'; bookingId: string }
@@ -202,7 +202,7 @@ function step(s: State, a: Action): State {
         lastId: id,
         rides: {
           ...s.rides,
-          [id]: { id, driverId: a.driverId, departAt: a.departAt, terminal: a.terminal, stops: stopsFor(a.terminal), seatsOpen: a.seatsOpen, status: 'open' },
+          [id]: { id, driverId: a.driverId, departAt: a.departAt, terminal: a.terminal, stops: stopsFor(a.terminal), seatsOpen: a.seatsOpen, meetAt: a.meetAt?.trim() || PICKUPS[0], status: 'open' },
         },
       };
     }
@@ -225,7 +225,7 @@ function step(s: State, a: Action): State {
       s = {
         ...s,
         lastId: id,
-        bookings: { ...s.bookings, [id]: { id, rideId: a.rideId, riderId: a.riderId, pickup: a.pickup, dropoff: a.dropoff, status: 'requested', createdAt: s.now } },
+        bookings: { ...s.bookings, [id]: { id, rideId: a.rideId, riderId: a.riderId, pickup: s.rides[a.rideId].meetAt, dropoff: a.dropoff, status: 'requested', createdAt: s.now } },
       };
       return notify(s, s.rides[a.rideId].driverId, `${s.users[a.riderId].nickname}님의 새 탑승 신청`, { screen: 'D5', rideId: a.rideId });
     }

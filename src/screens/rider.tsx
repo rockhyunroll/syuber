@@ -1,6 +1,6 @@
 // 탑승자 화면 — 스토리보드 9~13쪽. P1 구독은 11쪽 '결제' 화면 배치를 그대로 쓴다
 import { useState } from 'react';
-import { AUTO_CONFIRM_MS, PICKUPS, SUB_DAYS, SUB_PRICE } from '../domain/config';
+import { AUTO_CONFIRM_MS, SUB_DAYS, SUB_PRICE } from '../domain/config';
 import { canRequest, isSubscribed } from '../domain/reduce';
 import { searchRides, seatsLeft } from '../domain/routes';
 import { STATIONS, type DisputeReason, type Station } from '../domain/types';
@@ -153,7 +153,7 @@ export function RideDetail() {
             ))}
           </div>
         </Card>
-        <div className="notice">승차 장소는 신청할 때 골라요</div>
+        <div className="notice">승차 장소 · <b>{r.meetAt}</b><br />운전자가 차를 세운 곳으로 가요</div>
       </div>
       <BottomBar>
         {mine ? (
@@ -172,7 +172,6 @@ export function RideDetail() {
 export function Apply() {
   const { s, me, screen, act, push, replace, tab } = usePhone();
   const r = s.rides[screen.p!.rideId];
-  const [pickup, setPickup] = useState<string | null>(screen.p?.pickup ?? null);
   const [dropoff, setDropoff] = useState<Station | null>((screen.p?.dropoff as Station) ?? (r.stops.length === 1 ? r.terminal : null));
   const [needSub, setNeedSub] = useState(false);
   const [err, setErr] = useState('');
@@ -182,7 +181,7 @@ export function Apply() {
     if (e === 'not_subscribed') return setNeedSub(true);
     if (e === 'full' || e === 'closed') return setErr('방금 좌석이 마감됐어요');
     if (e) return setErr('신청할 수 없는 운행이에요');
-    act({ type: 'requestBooking', riderId: me!.id, rideId: r.id, pickup: pickup!, dropoff: dropoff! });
+    act({ type: 'requestBooking', riderId: me!.id, rideId: r.id, dropoff: dropoff! });
     replace('P5', { rideId: r.id });
   };
   return (
@@ -194,8 +193,8 @@ export function Apply() {
           <p className="small muted">학교 → {r.terminal} · {s.users[r.driverId].nickname}</p>
         </Card>
         <p className="label">승차 장소</p>
-        <SelectBox label="승차 장소" placeholder="승차 장소를 골라요" options={PICKUPS} value={pickup} onChange={setPickup} />
-        <p className="help">{PICKUPS.join(', ')} 중에서 골라요</p>
+        <div className="box"><Icon name="pin" size={22} /><span style={{ flex: 1 }}>{r.meetAt}</span><Chip tone="blue">운전자 지정</Chip></div>
+        <p className="help">운전자가 차를 세운 곳으로 가요</p>
         <p className="label">하차역</p>
         <SelectBox label="하차역" placeholder="하차역을 골라요" options={r.stops} value={dropoff} onChange={setDropoff} />
         <p className="help">이 운행의 정차역: {r.stops.join(' · ')}</p>
@@ -210,12 +209,12 @@ export function Apply() {
         )}
       </div>
       <BottomBar>
-        <Button disabled={!pickup || !dropoff} onClick={submit}>탑승 신청하기</Button>
+        <Button disabled={!dropoff} onClick={submit}>탑승 신청하기</Button>
       </BottomBar>
       {needSub && (
         <Sheet title="구독이 필요해요" onClose={() => setNeedSub(false)}>
           <p className="sub">카풀 신청은 구독 중인 탑승자만 할 수 있어요. 구독하면 이 화면으로 돌아와요.</p>
-          <Button onClick={() => { setNeedSub(false); replace('P4', { rideId: r.id, pickup: pickup!, dropoff: dropoff! }); push('P1', { returnTo: 'P4' }); }}>구독하러 가기</Button>
+          <Button onClick={() => { setNeedSub(false); replace('P4', { rideId: r.id, dropoff: dropoff! }); push('P1', { returnTo: 'P4' }); }}>구독하러 가기</Button>
           <Button kind="link" onClick={() => setNeedSub(false)}>닫기</Button>
         </Sheet>
       )}
@@ -292,7 +291,7 @@ export function Reservation() {
           </>
         )}
       </div>
-      <BottomBar>
+      <BottomBar note={nextStep(b.status, ride.status)}>
         <div className="row2">
           <Button kind="danger" disabled={!canCancel} onClick={() => setAsk(true)}>예약 취소</Button>
           <Button disabled={!canArrive} onClick={() => push('P9', { bookingId: b.id })}>도착 확인하기</Button>
@@ -307,6 +306,15 @@ export function Reservation() {
       )}
     </>
   );
+}
+
+/** 예약 화면 하단 안내 — 지금 무엇을 기다리는지 */
+function nextStep(b: string, ride: string): string | undefined {
+  if (b === 'confirmed') return '다음: 만남 장소에서 운전자에게 탑승 코드를 보여 주세요';
+  if (b === 'boarded' && ride === 'open') return '탑승 확인됐어요 · 운전자가 출발하면 운행이 시작돼요';
+  if (b === 'boarded' && ride === 'in_progress') return '운행 중이에요 · 운전자가 도착을 알리면 [도착 확인하기]가 켜져요';
+  if (b === 'boarded' && ride === 'arrived') return '도착했어요 · [도착 확인하기]를 눌러 주세요';
+  return undefined;
 }
 
 // ---------- P7 내 예약 ----------

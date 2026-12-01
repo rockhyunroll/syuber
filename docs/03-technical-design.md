@@ -25,7 +25,7 @@ SubPayment  { id, userId, amount, paidAt, note: '시연용 가상 결제' }
 
 Ride   { id, driverId, departAt, terminal: Station, stops: Station[], seatsOpen,
          status: RideStatus, startedAt?, arrivedAt?, completedAt?, countedAt? }
-Booking{ id, rideId, riderId, pickup: string, dropoff: Station, code?: string,
+Booking{ id, rideId, riderId, pickup: string /* = 신청 시점의 Ride.meetAt */, dropoff: Station, code?: string,
          status: BookingStatus, disputeReason?, createdAt, arrivedNotifiedAt? }
 
 DriverStats { driverId, completedRides }                                   // N 계산용

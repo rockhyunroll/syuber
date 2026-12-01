@@ -42,6 +42,8 @@ export interface Ride {
   terminal: Station;
   stops: Station[];
   seatsOpen: number;
+  /** 운전자가 정한 승차(만남) 장소 — 운전자가 주차한 곳 */
+  meetAt: string;
   status: RideStatus;
   startedAt?: number;
   arrivedAt?: number;

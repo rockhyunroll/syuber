@@ -1,13 +1,13 @@
 // 운전자 화면 — 스토리보드 14~17쪽. D9 교환은 17쪽 '출금 신청' 배치를 그대로 쓴다
 import { useState } from 'react';
-import { ITEMS, MIN, N, REWARD } from '../domain/config';
+import { ITEMS, MIN, N, PICKUPS, REWARD } from '../domain/config';
 import { balance, canPostAt, checkCode } from '../domain/reduce';
 import { activeStops, bookingsOf, seatsLeft, stopsFor } from '../domain/routes';
 import { STATIONS, type Station } from '../domain/types';
 import { dayLabel, hhmm, mdw, pts, when, ymd } from '../format';
 import { usePhone } from '../phone';
 import { liveNow } from '../store';
-import { BottomBar, Button, Card, Chip, CodeInput, Empty, Header, Icon, InfoRows, Person, PickerBox, Pills, Seg, Sheet, Timeline, type TimelineItem } from '../ui';
+import { BottomBar, Button, Card, Chip, CodeInput, Empty, Header, Icon, InfoRows, Person, PickerBox, Pills, Seg, SelectBox, Sheet, Timeline, type TimelineItem } from '../ui';
 import { latestRideOf, ridesOf } from './hooks';
 
 const md = (t: number) => mdw(t).split(' (')[0];
@@ -72,7 +72,7 @@ function RouteSheet({ terminal, onClose }: { terminal: Station; onClose: () => v
           ...stops.map<TimelineItem>((st) => ({ t: <>{st} {st !== terminal ? <Chip tone="blue">자동 포함</Chip> : <small>종착역</small>}</>, state: st === terminal ? 'now' : undefined })),
         ]}
       />
-      <div className="notice" style={{ fontSize: 14 }}><b>노선 규칙</b> 석계: 화랑대 · 태릉입구 자동 포함 · 태릉입구: 화랑대 자동 포함 · 화랑대 · 공릉 · 먹골 · 별내: 단일 정차역</div>
+      <div className="notice" style={{ fontSize: 14 }}><b>노선 규칙</b> 별내를 뺀 모든 노선은 화랑대 → 태릉입구를 지나요. 태릉입구에서 좌회전 먹골 · 우회전 공릉 · 직진 석계. 별내는 반대 방향 단독 노선이에요.</div>
       <p className="small muted">내리는 탑승자가 없는 중간역은 정차하지 않아요</p>
       <Button onClick={onClose}>확인</Button>
     </Sheet>
@@ -88,13 +88,14 @@ export function PostRide() {
   const [terminal, setTerminal] = useState<Station | null>(null);
   const [sheet, setSheet] = useState(false);
   const [seats, setSeats] = useState(v?.seats ?? 1);
+  const [meetAt, setMeetAt] = useState<string | null>(null);
   const [err, setErr] = useState('');
   if (!v) return <><Header title="운행 등록" /><Empty text="차량 · 자격 승인 후 등록할 수 있어요" action={<Button kind="outline" small style={{ width: 'auto' }} onClick={() => push('D1')}>등록 상태 보기</Button>} /></>;
   const [h, m] = time.split(':').map(Number);
   const departAt = new Date(`${date}T00:00:00`).setHours(h || 0, m || 0, 0, 0);
   const post = () => {
     if (!canPostAt({ ...s, now: liveNow(s) }, departAt)) return setErr('지난 시각은 고를 수 없어요');
-    act({ type: 'postRide', driverId: me!.id, departAt, terminal: terminal!, seatsOpen: seats });
+    act({ type: 'postRide', driverId: me!.id, departAt, terminal: terminal!, seatsOpen: seats, meetAt: meetAt! });
     push('D4');
   };
   return (
@@ -119,6 +120,9 @@ export function PostRide() {
           <button aria-label="좌석 늘리기" onClick={() => setSeats(Math.min(v.seats, seats + 1))} disabled={seats >= v.seats}>+</button>
         </div>
         <p className="help">1석 ~ {v.seats}석(등록 좌석) · 짐 등으로 못 쓰는 좌석은 빼고 공개해요</p>
+        <p className="label">승차 장소</p>
+        <SelectBox label="승차 장소" placeholder="차를 세운 곳을 골라요" options={PICKUPS} value={meetAt} onChange={setMeetAt} />
+        <p className="help">탑승자들이 이 장소로 와요</p>
         {/* 시안의 요금 카드 자리 — 자동 경로 요약 */}
         {terminal && (
           <Card onClick={() => setSheet(true)}>
@@ -131,7 +135,7 @@ export function PostRide() {
             </div>
           </Card>
         )}
-        <Button disabled={!terminal} onClick={post}>운행 게시</Button>
+        <Button disabled={!terminal || !meetAt} onClick={post}>운행 게시</Button>
       </div>
       {sheet && terminal && <RouteSheet terminal={terminal} onClose={() => setSheet(false)} />}
     </>
@@ -154,7 +158,7 @@ export function Posted() {
           <span className="avatar" style={{ width: 84, height: 84 }}><Icon name="check" size={40} stroke={2.6} /></span>
           <p className="hero" style={{ fontSize: 24 }}>{r.status === 'canceled' ? '운행을 취소했어요' : '운행을 게시했어요'}</p>
         </div>
-        <InfoRows rows={[['일시', `${md(r.departAt)} ${hhmm(r.departAt)}`], ['경로', `학교 → ${r.terminal}`], ['공개 좌석', `${r.seatsOpen}석`]]} />
+        <InfoRows rows={[['일시', `${md(r.departAt)} ${hhmm(r.departAt)}`], ['경로', `학교 → ${r.terminal}`], ['승차 장소', r.meetAt], ['공개 좌석', `${r.seatsOpen}석`]]} />
         <Card onClick={() => push('D5', { rideId: r.id })}>
           <div className="between">
             <div>
@@ -190,7 +194,7 @@ export function Posted() {
 
 // ---------- D5 신청 관리 (16쪽) ----------
 export function Requests() {
-  const { s, me, screen, act } = usePhone();
+  const { s, me, screen, act, push } = usePhone();
   const open = ridesOf(s, me!.id, ['open']).reverse();
   const [sel, setSel] = useState(screen.p?.rideId ?? open[0]?.id);
   const r = s.rides[sel ?? ''];
@@ -234,7 +238,9 @@ export function Requests() {
             </Card>
           );
         })}
-        <p className="small muted">잔여 {left}석 · 만남 장소는 탑승자가 고른 승차 장소예요</p>
+        <p className="small muted">잔여 {left}석 · 만남 장소는 내가 정한 승차 장소({r.meetAt})예요</p>
+        {/* 시안에 없는 버튼 — 수락 뒤 코드 인증으로 바로 이어지게 */}
+        {conf.length > 0 && <Button onClick={() => push('D6', { rideId: r.id })}>운행 진행 (탑승 코드 인증)</Button>}
       </div>
     </>
   );
