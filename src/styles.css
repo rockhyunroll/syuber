@@ -36,7 +36,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- 무대 · 패널 ---------- */
 .app { min-height: 100vh; display: flex; }
-.stage { flex: 1; display: flex; justify-content: center; align-items: flex-start; gap: 40px; padding: 16px 24px 24px; padding-right: 284px; min-height: 100vh; }
+.stage { flex: 1; display: flex; justify-content: safe center; align-items: flex-start; gap: 40px; padding: 16px 24px 24px; padding-right: 284px; min-height: 100vh; }
 .panel { position: fixed; top: 0; right: 0; bottom: 0; width: 260px; overflow-y: auto; background: #fff; border-left: 1px solid var(--line); padding: 20px 16px; display: flex; flex-direction: column; gap: 18px; }
 .panel h2 { font-size: 17px; }
 .panel h3 { font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
@@ -284,3 +284,13 @@ details summary::-webkit-details-marker { display: none; }
 .attach { border: 1.5px dashed #c3cbd8; border-radius: 16px; background: transparent; color: var(--text); min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 16px; font-weight: 600; }
 .attach.on { border-style: solid; border-color: var(--primary); background: var(--primary-weak); color: var(--primary); }
 .attach small { font-size: 13px; font-weight: 500; }
+
+/* 모바일: 시연 패널은 아래에서 올라오는 시트, 폰은 세로로 쌓는다 */
+.panel-fab, .panel-bg { display: none; }
+@media (max-width: 760px) {
+  .stage { flex-direction: column; align-items: center; gap: 16px; padding: 12px 8px 76px; min-height: 100dvh; }
+  .panel { top: auto; left: 0; right: 0; width: auto; max-height: 75dvh; border-left: 0; border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; padding-bottom: 80px; z-index: 60; transform: translateY(105%); transition: transform .2s ease-out; box-shadow: 0 -8px 30px rgba(17, 24, 39, .18); }
+  .panel.open { transform: none; }
+  .panel-bg { display: block; position: fixed; inset: 0; background: rgba(17, 24, 39, .35); z-index: 55; }
+  .panel-fab { display: block; position: fixed; right: 12px; bottom: 12px; z-index: 70; padding: 12px 18px; border-radius: 999px; border: 0; background: #121826; color: #fff; font-weight: 700; box-shadow: 0 6px 18px rgba(17, 24, 39, .3); }
+}

@@ -38,8 +38,15 @@ const defaultMode = (s: State, userId: string): Mode => (s.vehicles[userId] || s
 export default function App() {
   const { s, dispatch } = useStore();
   const [ui, setUi] = useState<Ui>(() => loadUi(s));
-  const [adj, setAdj] = useSizeAdj();
-  const fit = useFit(ui.other ? 2 : 1) * adj;
+  const narrow = useNarrow();
+  const [manual, setManual] = useSizeManual();
+  const auto = useFit(ui.other ? 2 : 1, narrow);
+  const fit = manual ?? auto;
+  const [panelOpen, setPanelOpen] = useState(false);
+  // 좁은 화면(모바일)에서는 폰이 세로로 쌓이므로 상대 폰이 나타나면 그쪽으로 스크롤한다
+  useEffect(() => {
+    if (narrow && ui.other) document.querySelector('.phone-wrap.other')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [narrow, !!ui.other]);
   const pending = useRef<{ origin: Slot | 'panel'; before: number } | null>(null);
 
   useEffect(() => {
@@ -103,19 +110,21 @@ export default function App() {
         {ui.other && <Phone api={api('other', ui.other)} label="상대 폰" other fit={fit} onClose={() => setUi((u) => ({ ...u, other: null }))} />}
       </main>
 
-      <aside className="panel" aria-label="시연 패널">
+      <button className="panel-fab" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen}>{panelOpen ? '닫기' : '시연 패널'}</button>
+      {panelOpen && <div className="panel-bg" onClick={() => setPanelOpen(false)} />}
+      <aside className={`panel ${panelOpen ? 'open' : ''}`} aria-label="시연 패널">
         <h2>시연 패널</h2>
         <p className="muted small">발표자용 · 앱 화면이 아님</p>
 
         <section>
           <h3>폰 크기</h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <button className="pbtn" aria-label="폰 작게" onClick={() => setAdj(adj - 0.05)} disabled={adj <= 0.5}>−</button>
+            <button className="pbtn" aria-label="폰 작게" onClick={() => setManual(fit - 0.05)} disabled={fit <= 0.3}>−</button>
             <span style={{ minWidth: 52, textAlign: 'center', fontWeight: 700 }}>{Math.round(fit * 100)}%</span>
-            <button className="pbtn" aria-label="폰 크게" onClick={() => setAdj(adj + 0.05)} disabled={adj >= 1}>+</button>
-            <button className="pbtn" onClick={() => setAdj(1)} disabled={adj === 1}>자동</button>
+            <button className="pbtn" aria-label="폰 크게" onClick={() => setManual(fit + 0.05)} disabled={fit >= 1}>+</button>
+            <button className="pbtn" onClick={() => setManual(null)} disabled={manual === null}>자동</button>
           </div>
-          <p className="muted small" style={{ marginTop: 4 }}>작업 표시줄에 가리면 줄이세요</p>
+          <p className="muted small" style={{ marginTop: 4 }}>{narrow ? '화면에 맞춰 자동 조절돼요' : '작업 표시줄에 가리면 줄이세요 · 최대 100%'}</p>
         </section>
 
         <section>
@@ -206,44 +215,62 @@ function route(u: Ui, n: Notification, origin: Slot | 'panel'): Ui {
   return u.other ? u : { ...u, other: open(loggedIn(n.userId, mode)) };
 }
 
+/** 모바일처럼 좁은 화면인지 (패널을 아래에서 올라오는 시트로 바꾸는 기준. styles.css의 미디어 쿼리와 같은 값) */
+function useNarrow() {
+  const q = '(max-width: 760px)';
+  const [n, setN] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setN(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return n;
+}
+
 /**
- * 창에 맞춰 폰 전체를 같은 비율로 축소.
- * 높이: 프레임 876px + 위 여백·라벨 44px + 작업 표시줄에 가릴 수 있는 아래 60px
- * 폭: 폰 n대(417px) + 사이 40px + 패널 260px · 좌우 여백 (창 분할로 좁아져도 겹치지 않게)
+ * 창에 맞춰 폰 전체를 같은 비율로 축소 (자동 크기).
+ * PC 높이: 프레임 876px + 위 여백·라벨 44px + 작업 표시줄에 가릴 수 있는 아래 60px
+ * PC 폭: 폰 n대(417px) + 사이 40px + 패널 260px · 좌우 여백 (창 분할로 좁아져도 겹치지 않게)
+ * 모바일: 폰은 세로로 쌓이고 한 대가 화면 폭·높이에 들어오게 맞춘다
  */
-function useFit(phones: number) {
-  const calc = () => Math.min(1, (window.innerHeight - 104) / 876, (window.innerWidth - 284 - 48 - (phones - 1) * 40) / (phones * 417));
+function useFit(phones: number, narrow: boolean) {
+  const calc = () =>
+    narrow
+      ? Math.min(1, (window.innerWidth - 16) / 417, (window.innerHeight - 72) / 876)
+      : Math.min(1, (window.innerHeight - 104) / 876, (window.innerWidth - 284 - 48 - (phones - 1) * 40) / (phones * 417));
   const [fit, setFit] = useState(calc);
   useEffect(() => {
     const on = () => setFit(calc());
     on();
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
-  }, [phones]);
+  }, [phones, narrow]);
   return Math.max(0.3, fit);
 }
 
-const SIZE_KEY = 'syuber:size';
-/** 발표자가 패널에서 조절하는 폰 크기 배율 (자동 크기에 곱함, 0.5~1) */
-function useSizeAdj() {
-  const [adj, setAdj] = useState(() => {
+const SIZE_KEY = 'syuber:size2';
+/** 발표자가 패널에서 직접 정한 폰 크기 (실제 배율 0.3~1). null이면 창에 맞춘 자동 크기 */
+function useSizeManual() {
+  const [v, setV] = useState<number | null>(() => {
     try {
-      const v = Number(localStorage.getItem(SIZE_KEY));
-      return v >= 0.5 && v <= 1 ? v : 1;
+      const x = Number(localStorage.getItem(SIZE_KEY));
+      return x >= 0.3 && x <= 1 ? x : null;
     } catch {
-      return 1;
+      return null;
     }
   });
-  const set = (v: number) => {
-    const x = Math.round(Math.min(1, Math.max(0.5, v)) * 100) / 100;
-    setAdj(x);
+  const set = (x: number | null) => {
+    const y = x === null ? null : Math.round(Math.min(1, Math.max(0.3, x)) * 100) / 100;
+    setV(y);
     try {
-      localStorage.setItem(SIZE_KEY, String(x));
+      if (y === null) localStorage.removeItem(SIZE_KEY);
+      else localStorage.setItem(SIZE_KEY, String(y));
     } catch {
       /* 저장 불가 환경 */
     }
   };
-  return [adj, set] as const;
+  return [v, set] as const;
 }
 
 /** iOS 상태바 아이콘: 신호 · 와이파이 · 배터리 */
