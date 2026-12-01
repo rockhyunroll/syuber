@@ -111,7 +111,7 @@ export default function App() {
 
         <section>
           <h3>주 폰 계정</h3>
-          <select value={ui.main.userId ?? ''} onChange={(e) => switchMain(e.target.value)}>
+          <select aria-label="주 폰 계정" value={ui.main.userId ?? ''} onChange={(e) => switchMain(e.target.value)}>
             <option value="">로그아웃 (랜딩)</option>
             {users.map((u) => (
               <option key={u.id} value={u.id}>
@@ -123,7 +123,7 @@ export default function App() {
 
         <section>
           <h3>상대 폰</h3>
-          <select value={ui.other?.userId ?? ''} onChange={(e) => openOther(e.target.value)}>
+          <select aria-label="상대 폰 계정" value={ui.other?.userId ?? ''} onChange={(e) => openOther(e.target.value)}>
             <option value="">닫힘</option>
             {users.map((u) => (
               <option key={u.id} value={u.id}>
