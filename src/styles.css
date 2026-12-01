@@ -36,7 +36,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- 무대 · 패널 ---------- */
 .app { min-height: 100vh; display: flex; }
-.stage { flex: 1; display: flex; justify-content: center; align-items: center; gap: 40px; padding: 24px; padding-right: 284px; min-height: 100vh; }
+.stage { flex: 1; display: flex; justify-content: center; align-items: flex-start; gap: 40px; padding: 16px 24px 24px; padding-right: 284px; min-height: 100vh; }
 .panel { position: fixed; top: 0; right: 0; bottom: 0; width: 260px; overflow-y: auto; background: #fff; border-left: 1px solid var(--line); padding: 20px 16px; display: flex; flex-direction: column; gap: 18px; }
 .panel h2 { font-size: 17px; }
 .panel h3 { font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
@@ -66,7 +66,7 @@ h1, h2, h3, p { margin: 0; }
 @media (max-width: 1279px) {
   .stage.two { position: relative; }
   .stage.two .phone-wrap:not(.other) .phone-label { visibility: hidden; }
-  .stage.two .phone-wrap.other { position: fixed; inset: 0 260px 0 0; display: flex; justify-content: center; align-items: center; background: rgba(20, 26, 43, .45); z-index: 5; }
+  .stage.two .phone-wrap.other { position: fixed; inset: 0 260px 0 0; display: flex; justify-content: flex-start; padding-top: 16px; align-items: center; background: rgba(20, 26, 43, .45); z-index: 5; }
 }
 
 /* ---------- 화면 골격 ---------- */

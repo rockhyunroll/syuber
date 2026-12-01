@@ -37,6 +37,8 @@ const defaultMode = (s: State, userId: string): Mode => (s.vehicles[userId] || s
 export default function App() {
   const { s, dispatch } = useStore();
   const [ui, setUi] = useState<Ui>(() => loadUi(s));
+  const [adj, setAdj] = useSizeAdj();
+  const fit = useFit() * adj;
   const pending = useRef<{ origin: Slot | 'panel'; before: number } | null>(null);
 
   useEffect(() => {
@@ -93,13 +95,24 @@ export default function App() {
   return (
     <div className="app">
       <main className={`stage ${ui.other ? 'two' : ''}`}>
-        <Phone api={api('main', ui.main)} label="주 폰" />
-        {ui.other && <Phone api={api('other', ui.other)} label="상대 폰" other onClose={() => setUi((u) => ({ ...u, other: null }))} />}
+        <Phone api={api('main', ui.main)} label="주 폰" fit={fit} />
+        {ui.other && <Phone api={api('other', ui.other)} label="상대 폰" other fit={fit} onClose={() => setUi((u) => ({ ...u, other: null }))} />}
       </main>
 
       <aside className="panel" aria-label="시연 패널">
         <h2>시연 패널</h2>
         <p className="muted small">발표자용 · 앱 화면이 아님</p>
+
+        <section>
+          <h3>폰 크기</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <button className="pbtn" aria-label="폰 작게" onClick={() => setAdj(adj - 0.05)} disabled={adj <= 0.5}>−</button>
+            <span style={{ minWidth: 52, textAlign: 'center', fontWeight: 700 }}>{Math.round(fit * 100)}%</span>
+            <button className="pbtn" aria-label="폰 크게" onClick={() => setAdj(adj + 0.05)} disabled={adj >= 1}>+</button>
+            <button className="pbtn" onClick={() => setAdj(1)} disabled={adj === 1}>자동</button>
+          </div>
+          <p className="muted small" style={{ marginTop: 4 }}>작업 표시줄에 가리면 줄이세요</p>
+        </section>
 
         <section>
           <h3>시연 시각</h3>
@@ -183,9 +196,9 @@ function route(u: Ui, n: Notification, origin: Slot | 'panel'): Ui {
   return u.other ? u : { ...u, other: open(loggedIn(n.userId, mode)) };
 }
 
-/** 창 높이에 맞춰 폰 전체를 같은 비율로 축소 (프레임 876px + 라벨·여백) */
+/** 창 높이에 맞춰 폰 전체를 같은 비율로 축소 (프레임 876px + 위 여백·라벨 44px + 작업 표시줄에 가릴 수 있는 아래 60px) */
 function useFit() {
-  const calc = () => Math.min(1, (window.innerHeight - 90) / 876);
+  const calc = () => Math.min(1, (window.innerHeight - 104) / 876);
   const [fit, setFit] = useState(calc);
   useEffect(() => {
     const on = () => setFit(calc());
@@ -193,6 +206,29 @@ function useFit() {
     return () => window.removeEventListener('resize', on);
   }, []);
   return fit;
+}
+
+const SIZE_KEY = 'syuber:size';
+/** 발표자가 패널에서 조절하는 폰 크기 배율 (자동 크기에 곱함, 0.5~1) */
+function useSizeAdj() {
+  const [adj, setAdj] = useState(() => {
+    try {
+      const v = Number(localStorage.getItem(SIZE_KEY));
+      return v >= 0.5 && v <= 1 ? v : 1;
+    } catch {
+      return 1;
+    }
+  });
+  const set = (v: number) => {
+    const x = Math.round(Math.min(1, Math.max(0.5, v)) * 100) / 100;
+    setAdj(x);
+    try {
+      localStorage.setItem(SIZE_KEY, String(x));
+    } catch {
+      /* 저장 불가 환경 */
+    }
+  };
+  return [adj, set] as const;
 }
 
 /** iOS 상태바 아이콘: 신호 · 와이파이 · 배터리 */
@@ -215,8 +251,7 @@ const StatusIcons = () => (
   </span>
 );
 
-function Phone({ api, label, other, onClose }: { api: PhoneApi; label: string; other?: boolean; onClose?: () => void }) {
-  const fit = useFit();
+function Phone({ api, label, other, onClose, fit }: { api: PhoneApi; label: string; other?: boolean; onClose?: () => void; fit: number }) {
   const { session, screen, s } = api;
   const needsLogin = !['C1', 'C2', 'C3'].includes(screen.id);
   const View = needsLogin && !api.me ? SCREENS.C1 : SCREENS[screen.id] ?? Missing;
