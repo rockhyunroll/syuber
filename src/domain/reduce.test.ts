@@ -110,7 +110,16 @@ describe('노선·검색', () => {
       expect(found.every((r) => r.stops.includes(stop))).toBe(true);
       expect(new Set(found.map((r) => r.terminal))).toEqual(new Set(['석계', '먹골', '공릉', '태릉입구', ...(stop === '화랑대' ? ['화랑대'] : [])]));
     }
-    expect(searchRides(s, { date: T0, from: T0, dropoff: '공릉', viewerId: RIDER }).map((r) => r.terminal)).toEqual(['공릉']);
+    const gong = searchRides(s, { date: T0, from: T0, dropoff: '공릉', viewerId: RIDER });
+    expect(gong.length).toBeGreaterThan(2);
+    expect(gong.every((r) => r.terminal === '공릉')).toBe(true);
+  });
+
+  test('어느 하차역을 골라도 오늘 운행이 여러 개 보인다', () => {
+    const s = seed(T0);
+    for (const st of ['화랑대', '태릉입구', '석계', '공릉', '먹골', '별내'] as const) {
+      expect(searchRides(s, { date: T0, from: T0, dropoff: st, viewerId: RIDER }).length).toBeGreaterThanOrEqual(4);
+    }
   });
 
   test('AT-R3 선택 시각 이전 출발·본인 운행·다른 날짜 제외', () => {
@@ -121,7 +130,8 @@ describe('노선·검색', () => {
     expect(later.every((r) => r.departAt >= from)).toBe(true);
     expect(searchRides(s, { date: T0, from: T0, viewerId: 'u-c' }).some((r) => r.driverId === 'u-c')).toBe(false);
     const tomorrow = searchRides(s, { date: T0 + DAY, from: T0, viewerId: RIDER });
-    expect(tomorrow.map((r) => r.id).sort()).toEqual(['r-tmr', 'r-tmr2']);
+    expect(tomorrow.map((r) => r.id)).toEqual(expect.arrayContaining(['r-tmr', 'r-tmr2']));
+    expect(tomorrow.every((r) => new Date(r.departAt).getDate() === new Date(T0 + DAY).getDate())).toBe(true);
   });
 
   test('예전 규칙으로 저장된 공릉행도 불러오면 화랑대 검색에 나온다', () => {

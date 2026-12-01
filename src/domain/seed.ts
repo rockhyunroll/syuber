@@ -25,6 +25,24 @@ export function upgrade(s: State): State {
   return { ...s, rides };
 }
 
+const FILL_DRIVERS = ['u-c', 'u-d', 'u-e', 'u-f', 'u-g', 'u-h', 'u-i', PROF];
+const FILL_LINES: Station[] = ['석계', '공릉', '먹골', '태릉입구', '화랑대', '별내'];
+
+/** 검색 화면이 비지 않도록 채우는 운행: 오늘은 지금부터 6시간 동안 15분 간격, 내일은 등교·퇴근 시간대 */
+function fillRides(now: number, t: number): Record<string, Ride> {
+  const out: Record<string, Ride> = {};
+  const add = (k: number, departAt: number) => {
+    const id = `r-f${k}`;
+    const driver = FILL_DRIVERS[k % FILL_DRIVERS.length];
+    out[id] = ride(id, driver, departAt, FILL_LINES[k % FILL_LINES.length], [3, 2, 3, 1][k % 4], PICKUPS[k % PICKUPS.length]);
+  };
+  for (let k = 0; k < 24; k++) add(k, t + 15 * MIN * (k + 1));
+  const tomorrow = (h: number, m: number) => new Date(now + DAY).setHours(h, m, 0, 0);
+  const times: [number, number][] = [[8, 0], [8, 15], [8, 30], [8, 45], [9, 0], [9, 30], [18, 0], [18, 20], [18, 40], [19, 0]];
+  times.forEach(([h, m], i) => add(24 + i, tomorrow(h, m)));
+  return out;
+}
+
 export function seed(now: number): State {
   const t = roundUp(now);
   const s: State = {
@@ -41,6 +59,8 @@ export function seed(now: number): State {
       'u-e': user('u-e', '달빛', 'moonlight@syuin.ac.kr', 'student', 8),
       'u-f': user('u-f', '맑은하늘', 'clearsky@syuin.ac.kr', 'student', 5),
       'u-g': user('u-g', '새벽별', 'dawnstar@syuin.ac.kr', 'student', 11),
+      'u-h': user('u-h', '햇살', 'sunshine@syuin.ac.kr', 'student', 9),
+      'u-i': user('u-i', '초록불', 'greenlight@syuin.ac.kr', 'student', 6),
       'u-x': user('u-x', '동승자X', 'rider-x@syuin.ac.kr', 'student', 3),
       [PROF]: user(PROF, '김교수', 'prof.kim@syuin.ac.kr', 'staff', 15),
     },
@@ -51,6 +71,8 @@ export function seed(now: number): State {
       'u-e': { driverId: 'u-e', plate: '90마 2468', model: '모닝', color: '하늘색', seats: 3 },
       'u-f': { driverId: 'u-f', plate: '11바 1357', model: '투싼', color: '흰색', seats: 3 },
       'u-g': { driverId: 'u-g', plate: '22사 8642', model: 'K5', color: '은색', seats: 3 },
+      'u-h': { driverId: 'u-h', plate: '33아 9753', model: '레이', color: '노란색', seats: 3 },
+      'u-i': { driverId: 'u-i', plate: '44자 3579', model: '셀토스', color: '초록색', seats: 3 },
       [PROF]: { driverId: PROF, plate: '78라 1234', model: '그랜저', color: '남색', seats: 3 },
     },
     subscriptions: {
@@ -68,12 +90,13 @@ export function seed(now: number): State {
       'r-byeol': ride('r-byeol', 'u-e', t + 160 * MIN, '별내', 3, '도서관 앞'),
       'r-tmr': ride('r-tmr', 'u-d', t + DAY, '별내', 4, '정문 버스정류장'),
       'r-tmr2': ride('r-tmr2', 'u-f', t + DAY + 30 * MIN, '석계', 3, '도서관 앞'),
+      ...fillRides(now, t),
     },
     bookings: {
       // r-full을 마감시키는 기존 예약
       'b-x': { id: 'b-x', rideId: 'r-full', riderId: 'u-x', pickup: '도서관 앞', dropoff: '석계', code: '4821', status: 'confirmed', createdAt: now - HOUR },
     },
-    completedRides: { [DRIVER]: 9, 'u-c': 4, 'u-d': 2, 'u-e': 6, 'u-f': 3, 'u-g': 7, [PROF]: 0 },
+    completedRides: { [DRIVER]: 9, 'u-c': 4, 'u-d': 2, 'u-e': 6, 'u-f': 3, 'u-g': 7, 'u-h': 5, 'u-i': 2, [PROF]: 0 },
     points: [],
     redemptions: [],
     notifications: [],
