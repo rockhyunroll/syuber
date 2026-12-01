@@ -4,9 +4,8 @@ export const SUB_DAYS = 30;
 export const N = 10;
 export const REWARD = 5000;
 export const ITEMS = [
-  { id: 'coffee', name: '커피 교환권', points: 4500 },
-  { id: 'store', name: '편의점 상품권', points: 5000 },
-  { id: 'meal', name: '학식 식권', points: 6000 },
+  { id: 'mammoth5', name: '매머드커피 5천원권', points: 5000 },
+  { id: 'mammoth10', name: '매머드커피 1만원권', points: 10000 },
 ] as const;
 
 export const PICKUPS = ['도서관 앞', '바울관 옆', '정문 버스정류장'] as const;

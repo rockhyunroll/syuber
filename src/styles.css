@@ -298,3 +298,19 @@ details summary::-webkit-details-marker { display: none; }
 
 .mobile-hint { display: none; }
 @media (max-width: 760px) { .mobile-hint { display: block; margin-top: 4px; padding: 8px 10px; border-radius: 10px; background: var(--primary-weak); color: #2a4f9e; } }
+
+/* 기프티콘 카드 (직접 그린 그림, 로고 없음) */
+.gift-thumb { width: 44px; height: 44px; border-radius: 12px; background: #f6ece2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.gift-thumb svg { width: 32px; height: 32px; }
+.voucher-item { display: flex; flex-direction: column; gap: 6px; }
+.voucher-item .tiny { text-align: center; }
+.gift { position: relative; background: linear-gradient(135deg, #fbf1e6, #f3dfc9); border: 1px solid #e4cdb3; border-radius: 20px; padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+.gift-top { display: flex; align-items: center; gap: 16px; }
+.gift-cup { width: 72px; height: 72px; background: #fff; border-radius: 18px; display: flex; align-items: center; justify-content: center; flex: none; }
+.gift-cup svg { width: 54px; height: 54px; }
+.gift-brand { font-size: 15px; font-weight: 700; color: #6b4731; }
+.gift-amount { font-size: 34px; font-weight: 800; color: #3d2618; line-height: 1.1; }
+.gift-amount small { font-size: 17px; font-weight: 700; margin-left: 2px; }
+.gift-bar { height: 46px; border-radius: 6px; background: #fff repeating-linear-gradient(90deg, #3d2618 0 2px, #fff 2px 5px, #3d2618 5px 6px, #fff 6px 11px, #3d2618 11px 14px, #fff 14px 17px); }
+.gift-code { text-align: center; font-size: 17px; font-weight: 800; letter-spacing: 2px; color: #3d2618; }
+.gift-demo { position: absolute; top: 12px; right: 14px; font-size: 11px; font-weight: 700; color: #b4341f; background: #fde7e1; padding: 3px 8px; border-radius: 6px; }

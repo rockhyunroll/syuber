@@ -369,33 +369,34 @@ describe('기프티콘 교환', () => {
     const s0 = seed(T0);
     expect(s0.completedRides[VETERAN]).toBe(20);
     expect(balance(s0, VETERAN)).toBe(10000);
-    const s = run(s0, { type: 'redeem', driverId: VETERAN, itemId: 'meal', requestId: 'v1' }, { type: 'redeem', driverId: VETERAN, itemId: 'coffee', requestId: 'v2' });
-    expect(balance(s, VETERAN)).toBe(10000 - 6000);
-    expect(run(s, { type: 'redeem', driverId: VETERAN, itemId: 'store', requestId: 'v3' })).toEqual(s); // 4,000P로 5,000P 불가
+    const s = run(s0, { type: 'redeem', driverId: VETERAN, itemId: 'mammoth5', requestId: 'v1' }, { type: 'redeem', driverId: VETERAN, itemId: 'mammoth5', requestId: 'v2' });
+    expect(balance(s, VETERAN)).toBe(0);
+    expect(run(s, { type: 'redeem', driverId: VETERAN, itemId: 'mammoth5', requestId: 'v3' })).toEqual(s); // 0P로 교환 불가
+    expect(balance(run(s0, { type: 'redeem', driverId: VETERAN, itemId: 'mammoth10', requestId: 'v4' }), VETERAN)).toBe(0); // 1만원권 한 장
   });
 
 
   const rich = () => run(arrived().s, { type: 'confirmArrival', bookingId: arrived().bookingId });
 
-  test('AT-G1 5,000P에서 커피 교환 → 500P, DEMO 코드', () => {
-    const s = run(rich(), { type: 'redeem', driverId: DRIVER, itemId: 'coffee', requestId: 'req1' });
-    expect(balance(s, DRIVER)).toBe(500);
+  test('AT-G1 5,000P에서 매머드커피 5천원권 교환 → 0P, DEMO 코드', () => {
+    const s = run(rich(), { type: 'redeem', driverId: DRIVER, itemId: 'mammoth5', requestId: 'req1' });
+    expect(balance(s, DRIVER)).toBe(0);
     expect(s.redemptions).toHaveLength(1);
     expect(s.redemptions[0].voucherCode).toMatch(/^DEMO-[0-9A-F]{4}-[0-9A-F]{4}$/);
   });
 
   test('AT-G2 같은 requestId 3번 → 차감 1번', () => {
-    const a: Action = { type: 'redeem', driverId: DRIVER, itemId: 'coffee', requestId: 'req1' };
+    const a: Action = { type: 'redeem', driverId: DRIVER, itemId: 'mammoth5', requestId: 'req1' };
     const s = run(rich(), a, a, a);
-    expect(balance(s, DRIVER)).toBe(500);
+    expect(balance(s, DRIVER)).toBe(0);
     expect(s.redemptions).toHaveLength(1);
   });
 
   test('AT-G3 포인트 부족이면 변화 없음, 잔액은 음수가 되지 않음', () => {
-    const s1 = run(rich(), { type: 'redeem', driverId: DRIVER, itemId: 'coffee', requestId: 'req1' });
-    const s2 = run(s1, { type: 'redeem', driverId: DRIVER, itemId: 'store', requestId: 'req2' });
-    expect(s2).toEqual(s1);
-    expect(balance(s2, DRIVER)).toBe(500);
+    const s0 = rich();
+    const s2 = run(s0, { type: 'redeem', driverId: DRIVER, itemId: 'mammoth10', requestId: 'req2' }); // 5,000P로 1만원권 불가
+    expect(s2).toEqual(s0);
+    expect(balance(s2, DRIVER)).toBe(5000);
   });
 });
 

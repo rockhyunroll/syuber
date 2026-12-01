@@ -6,6 +6,7 @@ import { activeStops, bookingsOf, seatsLeft, stopsFor } from '../domain/routes';
 import { STATIONS, type Station } from '../domain/types';
 import { dayLabel, hhmm, snapTime, mdw, pts, when, ymd } from '../format';
 import { usePhone } from '../phone';
+import { Gifticon, GiftThumb } from '../Gifticon';
 import { liveNow } from '../store';
 import { BottomBar, Button, Card, Chip, CodeInput, Empty, Header, Icon, InfoRows, Person, PickerBox, Pills, Seg, SelectBox, Sheet, Timeline, type TimelineItem } from '../ui';
 import { latestRideOf, ridesOf } from './hooks';
@@ -551,7 +552,7 @@ export function Redeem() {
             return (
               <button key={i.id} role="radio" aria-checked={i.id === itemId} disabled={short} className={`card ${i.id === itemId ? 'selected' : ''} ${short ? 'dim' : ''}`} onClick={() => setItemId(i.id)}>
                 <div className="between">
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 17, fontWeight: 700 }}><Icon name="gift" size={22} />{i.name}</span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 17, fontWeight: 700 }}><GiftThumb />{i.name}</span>
                   <span style={{ fontSize: 17, fontWeight: 700 }}>{short ? <span className="small muted">{pts(i.points - bal)} 부족</span> : pts(i.points)}</span>
                 </div>
               </button>
@@ -582,11 +583,10 @@ export function Vouchers() {
         <div className="notice red"><span className="demo-tag">시연용</span>아래 코드는 가상 코드이며 실제로 사용할 수 없어요.</div>
         {list.length === 0 && <Empty text="교환한 기프티콘이 없어요" />}
         {list.map((r) => (
-          <Card key={r.id} className="voucher">
-            <div className="between"><p className="title">{r.name}</p><Chip tone="blue">{pts(r.points)}</Chip></div>
-            <p className="voucher-code">{r.voucherCode}</p>
-            <p className="tiny muted">{ymd(r.at)} 교환</p>
-          </Card>
+          <div key={r.id} className="voucher-item">
+            <Gifticon name={r.name} points={r.points} code={r.voucherCode} />
+            <p className="tiny muted">{pts(r.points)} · {ymd(r.at)} 교환</p>
+          </div>
         ))}
       </div>
       <BottomBar><Button kind="outline" onClick={() => tab('D8')}>포인트로 돌아가기</Button></BottomBar>

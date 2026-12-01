@@ -34,7 +34,7 @@ Redemption  { id, driverId, itemId, points, voucherCode, at }
 Notification{ id, userId, text, target: {screen, params}, at, read }
 
 Config { SUB_PRICE: 9900, SUB_DAYS: 30, N: 10, REWARD: 5000,
-         ITEMS: [{id:'coffee',name:'커피',points:4500},{id:'store',name:'편의점',points:5000},{id:'meal',name:'학식',points:6000}] }
+         ITEMS: [{id:'mammoth5',name:'매머드커피 5천원권',points:5000},{id:'mammoth10',name:'매머드커피 1만원권',points:10000}] }
 State  { now, users, vehicles, subscriptions, subPayments, rides, bookings,
          driverStats, points, redemptions, notifications, config }
 ```
