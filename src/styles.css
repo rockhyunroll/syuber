@@ -288,6 +288,7 @@ details summary::-webkit-details-marker { display: none; }
 /* 모바일: 시연 패널은 아래에서 올라오는 시트, 폰은 세로로 쌓는다 */
 .panel-fab, .panel-bg { display: none; }
 @media (max-width: 760px) {
+  html, body { overflow-x: hidden; }
   .stage { flex-direction: column; align-items: center; gap: 16px; padding: 12px 8px 76px; min-height: 100dvh; }
   .panel { top: auto; left: 0; right: 0; width: auto; max-height: 75dvh; border-left: 0; border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; padding-bottom: 80px; z-index: 60; transform: translateY(105%); transition: transform .2s ease-out; box-shadow: 0 -8px 30px rgba(17, 24, 39, .18); }
   .panel.open { transform: none; }

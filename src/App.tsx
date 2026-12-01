@@ -237,7 +237,7 @@ function useNarrow() {
 function useFit(phones: number, narrow: boolean) {
   const calc = () =>
     narrow
-      ? Math.min(1, (window.innerWidth - 16) / 417, (window.innerHeight - 72) / 876)
+      ? Math.min(1, (document.documentElement.clientWidth - 16) / 417, (window.innerHeight - 72) / 876)
       : Math.min(1, (window.innerHeight - 104) / 876, (window.innerWidth - 284 - 48 - (phones - 1) * 40) / (phones * 417));
   const [fit, setFit] = useState(calc);
   useEffect(() => {
