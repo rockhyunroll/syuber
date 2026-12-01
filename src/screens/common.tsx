@@ -39,39 +39,36 @@ export function Landing() {
 }
 
 // ---------- C2 삼육대 메일 인증 ----------
+// 시연: 아이디만 입력하고(@syuin.ac.kr 고정), [인증번호 받기]를 누르면 인증된 것으로 처리한다
 const CODE_TTL = 3 * 60_000;
 export function MailAuth() {
   const { s, push, act } = usePhone();
-  const [email, setEmail] = useState('');
+  const [id, setId] = useState('');
   const [sent, setSent] = useState<{ code: string; at: number } | null>(null);
-  const [code, setCode] = useState('');
   const [nickname, setNickname] = useState('');
-  const [err, setErr] = useState<{ field: 'email' | 'code' | 'nick'; text: string } | null>(null);
+  const [err, setErr] = useState<{ field: 'email' | 'nick'; text: string } | null>(null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+  const email = `${id.trim()}${SCHOOL_DOMAIN}`;
   const existing = sent ? findUserByEmail(s, email) : undefined;
   const left = sent ? Math.max(0, CODE_TTL - (now - sent.at)) : 0;
-  const verified = !!sent && code === sent.code && left > 0;
 
   const send = () => {
-    if (!isSchoolEmail(email)) return setErr({ field: 'email', text: `${SCHOOL_DOMAIN} 주소만 사용할 수 있어요` });
+    if (!isSchoolEmail(email)) return setErr({ field: 'email', text: '메일 아이디를 확인해 주세요 (영문 · 숫자)' });
     setErr(null);
-    setCode('');
     setSent({ code: String(Math.floor(100000 + Math.random() * 900000)), at: Date.now() });
   };
   const submit = () => {
     if (!sent) return;
-    if (left <= 0) return setErr({ field: 'code', text: '인증번호가 만료됐어요. 다시 받아 주세요.' });
-    if (code !== sent.code) return setErr({ field: 'code', text: '인증번호가 일치하지 않아요.' });
     if (!existing) {
       if (!nickname.trim()) return setErr({ field: 'nick', text: '닉네임을 입력해 주세요.' });
       if (nicknameTaken(s, nickname)) return setErr({ field: 'nick', text: '이미 쓰는 닉네임이에요. 다른 닉네임을 써 주세요.' });
       act({ type: 'signUp', email, nickname });
     }
-    push('C3', { email: email.trim().toLowerCase() });
+    push('C3', { email: email.toLowerCase() });
   };
   const mmss = `${String(Math.floor(left / 60000)).padStart(2, '0')}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
 
@@ -81,24 +78,33 @@ export function MailAuth() {
       <div className="body">
         <p className="hero" style={{ fontSize: 24 }}>삼육대 메일로<br />구성원 인증을 해 주세요</p>
         <p className="label">삼육대 메일</p>
-        <div className={`box ${err?.field === 'email' ? 'error' : ''}`}>
-          <input type="email" aria-label="삼육대 메일" value={email} placeholder={`abcd${SCHOOL_DOMAIN}`} onChange={(e) => setEmail(e.target.value)} disabled={!!sent} />
-          <button className="addon" onClick={sent ? () => setSent(null) : send}>{sent ? '다시 입력' : '인증번호 받기'}</button>
+        <div className={`box ${err?.field === 'email' ? 'error' : ''}`} style={{ gap: 2 }}>
+          <input
+            aria-label="삼육대 메일 아이디"
+            value={id}
+            placeholder="abcd"
+            autoCapitalize="off"
+            onChange={(e) => { setId(e.target.value.split('@')[0].replace(/\s/g, '')); setErr(null); }}
+            disabled={!!sent}
+            style={{ flex: 'none', width: `${Math.max(4, id.length) + 0.5}ch` }}
+          />
+          <span className="muted" style={{ flex: 1 }}>{SCHOOL_DOMAIN}</span>
+          <button className="addon" style={{ marginLeft: 8 }} onClick={sent ? () => setSent(null) : send} disabled={!sent && !id.trim()}>{sent ? '다시 입력' : '인증번호 받기'}</button>
         </div>
         {err?.field === 'email' ? <p className="err">{err.text}</p> : <p className="help">학번이 아닌 학교 메일로만 인증해요</p>}
 
         {sent && (
           <>
             <p className="label">인증번호</p>
-            <div className={`box ${err?.field === 'code' ? 'error' : ''}`}>
-              <input inputMode="numeric" aria-label="인증번호" maxLength={6} value={code} onChange={(e) => { setCode(e.target.value.replace(/\D/g, '')); setErr(null); }} />
+            <div className="box">
+              <span style={{ flex: 1 }}>{sent.code}</span>
               <span className="timer">{mmss}</span>
-              {verified && <Chip tone="green">인증됨</Chip>}
+              <Chip tone="green">인증됨</Chip>
             </div>
-            {err?.field === 'code' ? <p className="err">{err.text}</p> : <p className="help"><span className="demo-tag">시연용</span>메일 대신 여기에 보여요: <b>{sent.code}</b></p>}
+            <p className="help"><span className="demo-tag">시연용</span>실제 메일 없이 인증된 것으로 처리해요</p>
 
             {existing ? (
-              <p className="help">이미 가입한 메일이에요 ({existing.nickname}). 인증하면 바로 시작해요</p>
+              <p className="help">이미 가입한 메일이에요 ({existing.nickname}). 바로 시작해요</p>
             ) : (
               <>
                 <p className="label">닉네임</p>
@@ -114,7 +120,7 @@ export function MailAuth() {
         )}
       </div>
       <BottomBar>
-        <Button onClick={submit} disabled={!sent || code.length !== 6}>인증하고 시작하기</Button>
+        <Button onClick={submit} disabled={!sent}>인증하고 시작하기</Button>
       </BottomBar>
     </>
   );
