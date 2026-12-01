@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { DAY, HOUR, MIN } from './config';
+import { DAY, HOUR, MIN, REG_SAMPLE, REJECT_REASON } from './config';
 import { reduce, balance, canRequest, checkCode, isSubscribed, type Action } from './reduce';
 import { activeStops, searchRides, stopsFor } from './routes';
 import { DRIVER, RIDER, PROF, VETERAN, seed, upgrade } from './seed';
@@ -396,5 +396,43 @@ describe('기프티콘 교환', () => {
     const s2 = run(s1, { type: 'redeem', driverId: DRIVER, itemId: 'store', requestId: 'req2' });
     expect(s2).toEqual(s1);
     expect(balance(s2, DRIVER)).toBe(500);
+  });
+});
+
+describe('차량·자격 등록', () => {
+  const signed = () => {
+    const s = run(seed(T0), { type: 'signUp', email: 'newdriver@syuin.ac.kr', nickname: '새운전자' });
+    return { s, id: s.lastId! };
+  };
+
+  test('요청 → 검토 중, 차량은 아직 없다. 두 번 눌러도 한 건', () => {
+    const { s, id } = signed();
+    const s1 = run(s, { type: 'requestRegistration', userId: id });
+    expect(s1.registrations[id].status).toBe('pending');
+    expect(s1.vehicles[id]).toBeUndefined();
+    expect(run(s1, { type: 'requestRegistration', userId: id })).toEqual(s1);
+  });
+
+  test('승인하면 차량이 생기고 알림이 간다. 같은 승인을 또 해도 그대로', () => {
+    const { s, id } = signed();
+    const s1 = run(s, { type: 'requestRegistration', userId: id }, { type: 'reviewRegistration', userId: id, approve: true });
+    expect(s1.registrations[id].status).toBe('approved');
+    expect(s1.vehicles[id]).toEqual({ driverId: id, ...REG_SAMPLE });
+    expect(s1.notifications.at(-1)).toMatchObject({ userId: id, target: { screen: 'D1' } });
+    expect(run(s1, { type: 'reviewRegistration', userId: id, approve: true })).toEqual(s1);
+  });
+
+  test('반려하면 사유가 남고 차량은 없다. 다시 요청하면 검토 중으로 돌아간다', () => {
+    const { s, id } = signed();
+    const s1 = run(s, { type: 'requestRegistration', userId: id }, { type: 'reviewRegistration', userId: id, approve: false });
+    expect(s1.registrations[id]).toMatchObject({ status: 'rejected', reason: REJECT_REASON });
+    expect(s1.vehicles[id]).toBeUndefined();
+    expect(run(s1, { type: 'requestRegistration', userId: id }).registrations[id].status).toBe('pending');
+  });
+
+  test('요청 없이 검토하거나 이미 차량이 있는 계정은 요청할 수 없다', () => {
+    const { s, id } = signed();
+    expect(run(s, { type: 'reviewRegistration', userId: id, approve: true })).toEqual(s);
+    expect(run(seed(T0), { type: 'requestRegistration', userId: DRIVER })).toEqual(seed(T0));
   });
 });

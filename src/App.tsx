@@ -89,6 +89,7 @@ export default function App() {
   // 패널에 보일 계정: 운전자 카풀러1 · 포인트를 모은 기존 유저 · 시연 중 가입한 신규 유저(시드 id는 'u-'로 시작)
   const users = [s.users[DRIVER], s.users[VETERAN], ...Object.values(s.users).filter((u) => /^u\d+$/.test(u.id))].filter(Boolean);
   const tag = (id: string) => (id === DRIVER ? '운전자' : id === VETERAN ? '포인트 보유' : '신규');
+  const pendingRegs = Object.values(s.registrations).filter((r) => r.status === 'pending');
   const held = Object.values(s.rides).filter((r) => r.status === 'held');
   const switchMain = (userId: string) =>
     setUi((u) => ({ ...u, main: userId ? loggedIn(userId, defaultMode(s, userId)) : loggedOut() }));
@@ -139,6 +140,18 @@ export default function App() {
               </option>
             ))}
           </select>
+        </section>
+
+        <section>
+          <h3>차량 등록 검토 (관리자 대행)</h3>
+          {pendingRegs.length === 0 && <p className="muted small">검토 대기 없음</p>}
+          {pendingRegs.map((r) => (
+            <div key={r.userId} className="held">
+              <p className="small">{s.users[r.userId].nickname} · 등록 요청</p>
+              <button className="pbtn" onClick={() => act('panel')({ type: 'reviewRegistration', userId: r.userId, approve: true })}>승인</button>
+              <button className="pbtn" onClick={() => act('panel')({ type: 'reviewRegistration', userId: r.userId, approve: false })}>반려</button>
+            </div>
+          ))}
         </section>
 
         <section>

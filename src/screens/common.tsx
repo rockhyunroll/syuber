@@ -134,7 +134,7 @@ export function RoleSelect() {
   const staff = user.kind === 'staff';
   const asDriver = () => {
     login(user.id, 'driver');
-    if (!s.vehicles[user.id]) push('D1');
+    if (!s.vehicles[user.id]) push(s.registrations[user.id] ? 'D1' : 'D0');
   };
   const Option = ({ icon, tint, title, desc, who, onClick, first }: { icon: string; tint: string; title: string; desc: string; who: string; onClick: () => void; first?: boolean }) => (
     <Card className={first ? 'selected' : ''} onClick={onClick}>

@@ -20,6 +20,15 @@ export interface Vehicle {
   seats: number;
 }
 
+/** 차량·자격 등록 요청. 승인되면 vehicles에 차량이 생긴다 (시드 차량은 요청 기록 없이 승인 상태) */
+export interface Registration {
+  userId: string;
+  status: 'pending' | 'approved' | 'rejected';
+  requestedAt: number;
+  reviewedAt?: number;
+  reason?: string;
+}
+
 export interface Subscription {
   userId: string;
   startAt: number;
@@ -109,6 +118,7 @@ export type Target =
   | { screen: 'P6'; bookingId: string }
   | { screen: 'P9'; bookingId: string }
   | { screen: 'D8' }
+  | { screen: 'D1' }
   | { screen: 'X1'; bookingId: string }
   | { screen: 'X2'; bookingId: string }
   | { screen: 'X3'; bookingId: string }
@@ -133,6 +143,7 @@ export interface State {
   lastId?: string;
   users: Record<string, User>;
   vehicles: Record<string, Vehicle>;
+  registrations: Record<string, Registration>;
   subscriptions: Record<string, Subscription>;
   subPayments: SubPayment[];
   rides: Record<string, Ride>;

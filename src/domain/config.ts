@@ -15,3 +15,7 @@ export const MIN = 60_000;
 export const HOUR = 60 * MIN;
 export const DAY = 24 * HOUR;
 export const AUTO_CONFIRM_MS = DAY;
+
+/** 시연용 등록증 인식 결과 (시안 14쪽). 실제 촬영·OCR은 하지 않는다 */
+export const REG_SAMPLE = { plate: '12가 3456', model: '아반떼', color: '흰색', seats: 3 };
+export const REJECT_REASON = '보험 증빙 사진이 흐려서 확인할 수 없어요. 선명한 사진으로 다시 올려 주세요.';

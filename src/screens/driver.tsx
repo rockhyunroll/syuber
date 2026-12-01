@@ -1,6 +1,6 @@
 // 운전자 화면 — 스토리보드 14~17쪽. D9 교환은 17쪽 '출금 신청' 배치를 그대로 쓴다
 import { useState } from 'react';
-import { ITEMS, MIN, N, PICKUPS, REWARD } from '../domain/config';
+import { ITEMS, MIN, N, PICKUPS, REG_SAMPLE, REWARD } from '../domain/config';
 import { balance, canPostAt, checkCode } from '../domain/reduce';
 import { activeStops, bookingsOf, seatsLeft, stopsFor } from '../domain/routes';
 import { STATIONS, type Station } from '../domain/types';
@@ -13,49 +13,124 @@ import { latestRideOf, ridesOf } from './hooks';
 const md = (t: number) => mdw(t).split(' (')[0];
 const localDate = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-// ---------- D1 등록 상태 (14쪽) ----------
+// ---------- D0 차량·자격 등록 · D1 등록 상태 (14쪽) ----------
+
+function SeatsCard({ seats }: { seats?: number }) {
+  return (
+    <Card>
+      <div style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
+        <div className="seats" aria-hidden="true">
+          <span className="driver">운전석</span><span>✓</span>
+          <span>✓</span><span className="no">✕</span><span>✓</span>
+        </div>
+        <div>
+          <p className="small muted">제공 좌석 수</p>
+          <p style={{ display: 'flex', alignItems: 'center', gap: 8 }}><b style={{ fontSize: 32 }}>{seats ? `${seats}석` : '—'}</b> <Chip tone="blue">자동 설정</Chip></p>
+          <p className="small muted">가운데 뒷좌석 제외<br />대형 SUV(7인승)는 5석</p>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+const Attach = ({ on, label, icon, onClick }: { on: boolean; label: string; icon: string; onClick: () => void }) => (
+  <button type="button" className={`attach ${on ? 'on' : ''}`} onClick={onClick} aria-pressed={on}>
+    <Icon name={on ? 'check' : icon} size={26} />{label}{on && <small>첨부 완료</small>}
+  </button>
+);
+
+/** 시연: [촬영]·[첨부]는 눌러서 가상으로 인식·첨부한다. 인식 결과는 항상 시안의 샘플 차량 */
+export function VehicleRegister() {
+  const { me, act, replace } = usePhone();
+  const [scanned, setScanned] = useState(false);
+  const [license, setLicense] = useState(false);
+  const [insurance, setInsurance] = useState(false);
+  const docs = license && insurance;
+  const auto = (v: string) => (scanned ? <><b>{v}</b> <Chip tone="blue">자동</Chip></> : <span className="muted">—</span>);
+  return (
+    <>
+      <Header title="차량·자격 등록" />
+      <div className="body">
+        <div className="seg-steps">
+          <div><i className="on" /><span className="now">1 차량 정보</span></div>
+          <div><i className={docs ? 'on' : ''} /><span>2 면허·보험</span></div>
+          <div><i /><span>3 관리자 검토</span></div>
+        </div>
+        <Card>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <span className="doc-thumb" aria-hidden="true"><i /><i /><i /></span>
+            <div style={{ flex: 1 }}>
+              <p className="title" style={{ fontSize: 17, whiteSpace: 'nowrap' }}>{scanned ? '자동차등록증 인식 완료' : '등록증을 촬영해 주세요'}</p>
+              <p className="small muted">{scanned ? '등록증에서 정보를 읽었어요' : '차량 정보를 자동으로 읽어요'}</p>
+            </div>
+            <Button kind="link" style={{ width: 'auto', flex: 'none' }} onClick={() => setScanned(true)}>{scanned ? '다시 촬영' : '촬영'}</Button>
+          </div>
+        </Card>
+        <div className="card tight">
+          <div className="info-row"><span>차량번호</span><span>{auto(REG_SAMPLE.plate)}</span></div>
+          <div className="info-row"><span>차종</span><span>{auto(`${REG_SAMPLE.model} · 5인승`)}</span></div>
+          <div className="info-row"><span>색상</span><span>{auto(REG_SAMPLE.color)}</span></div>
+          <p className="small muted lock-note"><Icon name="lock" size={16} /> 등록증 정보라 직접 수정할 수 없어요</p>
+        </div>
+        <SeatsCard seats={scanned ? REG_SAMPLE.seats : undefined} />
+        <div className="row-2">
+          <Attach on={license} label="면허증 사진" icon="camera" onClick={() => setLicense(true)} />
+          <Attach on={insurance} label="보험 증빙" icon="doc" onClick={() => setInsurance(true)} />
+        </div>
+      </div>
+      <BottomBar note={<><span className="demo-tag">시연 범위</span>촬영·첨부는 눌러서 가상으로 처리해요</>}>
+        <Button disabled={!(scanned && docs)} onClick={() => { act({ type: 'requestRegistration', userId: me!.id }); replace('D1'); }}>등록 요청</Button>
+      </BottomBar>
+    </>
+  );
+}
+
 export function VehicleStatus() {
-  const { s, me, tab } = usePhone();
+  const { s, me, push, tab } = usePhone();
   const v = s.vehicles[me!.id];
+  const reg = s.registrations[me!.id];
+  const status = (reg?.status ?? (v ? 'approved' : 'none')) as 'none' | 'pending' | 'approved' | 'rejected';
+  const [chip, head] = {
+    none: ['미등록', '아직 등록하지 않았어요'],
+    pending: ['검토 중', '관리자가 검토하고 있어요'],
+    approved: ['승인', '등록이 승인됐어요'],
+    rejected: ['반려', '등록이 반려됐어요'],
+  }[status];
+  const tone = { none: 'gray', pending: 'yellow', approved: 'green', rejected: 'red' }[status] as 'gray' | 'yellow' | 'green' | 'red';
+  const on = (at: number | undefined, rest: string) => (at ? `${md(at)} · ${rest}` : rest);
   return (
     <>
       <Header title="등록 상태" />
       <div className="body">
         <Card>
-          <Chip tone={v ? 'green' : 'gray'}>{v ? '승인' : '미등록'}</Chip>
-          <p className="title" style={{ fontSize: 22, marginTop: 4 }}>{v ? '등록이 승인됐어요' : '아직 등록하지 않았어요'}</p>
+          <Chip tone={tone}>{chip}</Chip>
+          <p className="title" style={{ fontSize: 22, marginTop: 4 }}>{head}</p>
         </Card>
-        {v ? (
+        {status === 'rejected' && <div className="notice red">{reg.reason}</div>}
+        {status === 'none' && <div className="notice">등록증 촬영 · 면허 · 보험 확인과 관리자 검토를 거쳐야 운행을 등록할 수 있어요.</div>}
+        {status === 'approved' && v && (
           <>
             <InfoRows rows={[['차량번호', v.plate], ['차종', v.model], ['색상', v.color]]} />
-            <Card>
-              <div style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
-                <div className="seats" aria-hidden="true">
-                  <span className="driver">운전석</span><span>✓</span>
-                  <span>✓</span><span className="no">✕</span><span>✓</span>
-                </div>
-                <div>
-                  <p className="small muted">제공 좌석 수</p>
-                  <p style={{ display: 'flex', alignItems: 'center', gap: 8 }}><b style={{ fontSize: 32 }}>{v.seats}석</b> <Chip tone="blue">자동 설정</Chip></p>
-                  <p className="small muted">가운데 뒷좌석 제외</p>
-                </div>
-              </div>
-            </Card>
+            <SeatsCard seats={v.seats} />
           </>
-        ) : (
-          <div className="notice">등록증 촬영 · 면허 · 보험 확인과 관리자 검토를 거쳐야 운행을 등록할 수 있어요.</div>
         )}
         <p className="label">진행 상황</p>
         <Timeline
           items={[
-            { t: '등록 요청', s: '등록증 · 면허 · 보험', state: v ? 'done' : 'now' },
-            { t: '관리자 검토', s: '면허증 실명 · 차량 정보 확인', state: v ? 'done' : undefined },
-            { t: v ? '결과: 승인' : '결과', s: v ? '운행을 등록할 수 있어요' : '검토 후 알려드려요', state: v ? 'done' : undefined },
+            { t: '등록 요청', s: on(reg?.requestedAt, '등록증 · 면허 · 보험'), state: status === 'none' ? 'now' : 'done' },
+            { t: '관리자 검토', s: on(reg?.reviewedAt, '면허증 실명 · 차량 정보 확인'), state: status === 'pending' ? 'now' : status === 'none' ? undefined : 'done' },
+            {
+              t: status === 'approved' ? '결과: 승인' : status === 'rejected' ? '결과: 반려' : '결과',
+              s: status === 'approved' ? '운행을 등록할 수 있어요' : status === 'rejected' ? '사유를 확인하고 다시 등록해 주세요' : '검토 후 알려드려요',
+              state: status === 'approved' ? 'done' : status === 'rejected' ? 'fail' : undefined,
+            },
           ]}
         />
       </div>
-      <BottomBar note={<><span className="demo-tag">시연 범위</span>차량 등록(등록증 인식)과 관리자 검토는 시드 데이터로 대신해요</>}>
-        <Button disabled={!v} onClick={() => tab('D2')}>운행 등록하러 가기</Button>
+      <BottomBar note={status === 'pending' ? <><span className="demo-tag">시연 범위</span>관리자 검토는 시연 패널의 버튼으로 대신해요</> : status === 'rejected' ? '승인되면 이 자리에 [운행 등록하러 가기]가 나와요' : undefined}>
+        {status === 'approved' ? <Button onClick={() => tab('D2')}>운행 등록하러 가기</Button>
+          : status === 'pending' ? <Button disabled>검토 중이에요</Button>
+          : <Button onClick={() => push('D0')}>{status === 'rejected' ? '다시 등록' : '차량 등록하기'}</Button>}
       </BottomBar>
     </>
   );

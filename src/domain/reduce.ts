@@ -1,4 +1,4 @@
-import { AUTO_CONFIRM_MS, ITEMS, N, PICKUPS, REWARD, SUB_DAYS, SUB_PRICE, DAY } from './config';
+import { AUTO_CONFIRM_MS, ITEMS, N, PICKUPS, REWARD, SUB_DAYS, SUB_PRICE, DAY, REG_SAMPLE, REJECT_REASON } from './config';
 import { bookingsOf, seatsLeft, stopsFor } from './routes';
 import { seed } from './seed';
 import type { Booking, BookingStatus, DisputeReason, PointEntry, Ride, State, Station, Target } from './types';
@@ -7,6 +7,8 @@ export type Action =
   | { type: 'reset'; now: number }
   | { type: 'tick'; ms: number }
   | { type: 'signUp'; email: string; nickname: string }
+  | { type: 'requestRegistration'; userId: string }
+  | { type: 'reviewRegistration'; userId: string; approve: boolean }
   | { type: 'subscribe'; userId: string }
   | { type: 'toggleAutoRenew'; userId: string }
   | { type: 'postRide'; driverId: string; departAt: number; terminal: Station; seatsOpen: number; meetAt?: string }
@@ -172,6 +174,22 @@ function step(s: State, a: Action): State {
       let id: string;
       [s, id] = nextId(s, 'u');
       return { ...s, lastId: id, users: { ...s.users, [id]: { id, nickname, email, kind: 'student', noShowCount: 0, up: 0, down: 0 } } };
+    }
+
+    case 'requestRegistration': {
+      if (!s.users[a.userId] || s.vehicles[a.userId] || s.registrations[a.userId]?.status === 'pending') return s;
+      return { ...s, registrations: { ...s.registrations, [a.userId]: { userId: a.userId, status: 'pending', requestedAt: s.now } } };
+    }
+
+    case 'reviewRegistration': {
+      const r = s.registrations[a.userId];
+      if (r?.status !== 'pending') return s;
+      s = {
+        ...s,
+        registrations: { ...s.registrations, [a.userId]: { ...r, status: a.approve ? 'approved' : 'rejected', reviewedAt: s.now, reason: a.approve ? undefined : REJECT_REASON } },
+        vehicles: a.approve ? { ...s.vehicles, [a.userId]: { driverId: a.userId, ...REG_SAMPLE } } : s.vehicles,
+      };
+      return notify(s, a.userId, a.approve ? '차량 등록이 승인됐어요' : '차량 등록이 반려됐어요', { screen: 'D1' });
     }
 
     case 'subscribe': {

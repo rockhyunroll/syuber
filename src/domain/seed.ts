@@ -24,7 +24,7 @@ export function upgrade(s: State): State {
   const rides = Object.fromEntries(
     Object.entries(s.rides).map(([id, r]) => [id, { ...r, stops: stopsFor(r.terminal), meetAt: r.meetAt || PICKUPS[0] }]),
   );
-  return { ...s, rides };
+  return { ...s, rides, registrations: s.registrations ?? {} };
 }
 
 const FILL_DRIVERS = ['u-c', 'u-d', 'u-e', 'u-f', 'u-g', 'u-h', 'u-i', PROF];
@@ -79,6 +79,7 @@ export function seed(now: number): State {
       [VETERAN]: { driverId: VETERAN, plate: '55차 2020', model: '스포티지', color: '흰색', seats: 3 },
       [PROF]: { driverId: PROF, plate: '78라 1234', model: '그랜저', color: '남색', seats: 3 },
     },
+    registrations: {},
     subscriptions: {
       'u-x': { userId: 'u-x', startAt: now - 5 * DAY, endAt: now + 25 * DAY, autoRenew: true },
     },
