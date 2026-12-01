@@ -33,6 +33,7 @@ export function Landing() {
       <div className="bottombar" style={{ borderTop: 0, background: 'none' }}>
         <Button onClick={() => push('C2')}>시작하기</Button>
         <p className="note">시작하면 <u>이용약관</u>과 <u>개인정보 안내</u>에<br />동의하게 돼요</p>
+        <p className="note mobile-hint">시연 안내 · 오른쪽 아래 [시연 패널]에서<br />계정을 바꾸고 승인 등을 대신할 수 있어요</p>
       </div>
     </>
   );
