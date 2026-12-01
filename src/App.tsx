@@ -3,7 +3,7 @@ import type { Action } from './domain/reduce';
 import type { Notification, State } from './domain/types';
 import { DAY } from './domain/config';
 import { hhmm, when } from './format';
-import { HOME, TABS, PhoneProvider, loggedIn, loggedOut, targetMode, targetScreen, type Mode, type PhoneApi, type Session } from './phone';
+import { HOME, TABS, TAB_OF, PhoneProvider, loggedIn, loggedOut, targetMode, targetScreen, type Mode, type PhoneApi, type Session } from './phone';
 import { SCREENS } from './screens';
 import { useStore } from './store';
 import { Icon } from './ui';
@@ -183,12 +183,46 @@ function route(u: Ui, n: Notification, origin: Slot | 'panel'): Ui {
   return u.other ? u : { ...u, other: open(loggedIn(n.userId, mode)) };
 }
 
+/** 창 높이에 맞춰 폰 전체를 같은 비율로 축소 (프레임 876px + 라벨·여백) */
+function useFit() {
+  const calc = () => Math.min(1, (window.innerHeight - 90) / 876);
+  const [fit, setFit] = useState(calc);
+  useEffect(() => {
+    const on = () => setFit(calc());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return fit;
+}
+
+/** iOS 상태바 아이콘: 신호 · 와이파이 · 배터리 */
+const StatusIcons = () => (
+  <span className="icons" aria-hidden="true">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor">
+      <rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="5.5" width="3" height="6.5" rx="1" />
+      <rect x="10" y="3" width="3" height="9" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" />
+    </svg>
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor">
+      <path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.2-1.2A10.2 10.2 0 008 .5 10.2 10.2 0 00.8 3.4L2 4.6a8.5 8.5 0 016-2.4z" />
+      <path d="M8 5.6c1.4 0 2.6.5 3.6 1.4l1.2-1.2A6.8 6.8 0 008 3.9a6.8 6.8 0 00-4.8 1.9L4.4 7c1-.9 2.2-1.4 3.6-1.4z" />
+      <path d="M8 9.2l2.4-2.4a3.4 3.4 0 00-4.8 0z" transform="translate(0 2)" />
+    </svg>
+    <svg width="27" height="13" viewBox="0 0 27 13">
+      <rect x=".5" y=".5" width="23" height="12" rx="3.8" fill="none" stroke="currentColor" opacity=".4" />
+      <rect x="2" y="2" width="17" height="9" rx="2.4" fill="currentColor" />
+      <path d="M25 4.5v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2z" fill="currentColor" opacity=".45" />
+    </svg>
+  </span>
+);
+
 function Phone({ api, label, other, onClose }: { api: PhoneApi; label: string; other?: boolean; onClose?: () => void }) {
+  const fit = useFit();
   const { session, screen, s } = api;
   const needsLogin = !['C1', 'C2', 'C3'].includes(screen.id);
   const View = needsLogin && !api.me ? SCREENS.C1 : SCREENS[screen.id] ?? Missing;
   const tabs = TABS[session.mode];
-  const showTabs = api.me && session.stack.length === 1 && tabs.some((t) => t.id === screen.id);
+  const activeTab = tabs.some((t) => t.id === screen.id) ? screen.id : TAB_OF[screen.id];
+  const showTabs = !!api.me && !!activeTab;
   return (
     <div className={`phone-wrap ${other ? 'other' : ''}`}>
       <div className="phone-label">
@@ -200,11 +234,12 @@ function Phone({ api, label, other, onClose }: { api: PhoneApi; label: string; o
           </button>
         )}
       </div>
-      <div className="phone">
+      <div className="phone" style={{ zoom: fit }}>
+        <span className="island" aria-hidden="true" />
         <div className="statusbar">
-          <span>{hhmm(s.now)}</span>
-          <span className="island" />
-          <span className="sig">●●● ▮</span>
+          <span className="time">{hhmm(s.now).replace(/^0/, '')}</span>
+          <span />
+          <StatusIcons />
         </div>
         <PhoneProvider api={api}>
           <div className="screen" key={session.stack.length + screen.id}>
@@ -213,14 +248,15 @@ function Phone({ api, label, other, onClose }: { api: PhoneApi; label: string; o
           {showTabs && (
             <nav className="tabbar">
               {tabs.map((t) => (
-                <button key={t.id} className={t.id === screen.id ? 'on' : ''} onClick={() => api.tab(t.id)}>
-                  <Icon name={t.icon} />
+                <button key={t.id} className={t.id === activeTab ? 'on' : ''} onClick={() => api.tab(t.id)}>
+                  <Icon name={t.icon} size={26} stroke={1.8} />
                   <span>{t.label}</span>
                 </button>
               ))}
             </nav>
           )}
         </PhoneProvider>
+        <span className="home-indicator" aria-hidden="true" />
       </div>
     </div>
   );

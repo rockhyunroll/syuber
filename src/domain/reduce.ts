@@ -18,7 +18,7 @@ export type Action =
   | { type: 'cancelBooking'; bookingId: string }
   | { type: 'verifyCode'; rideId: string; code: string }
   | { type: 'startRide'; rideId: string }
-  | { type: 'markStop'; rideId: string; station: Station }
+  | { type: 'reportNoShow'; bookingId: string }
   | { type: 'arriveRide'; rideId: string }
   | { type: 'confirmArrival'; bookingId: string }
   | { type: 'dispute'; bookingId: string; reason: DisputeReason }
@@ -97,6 +97,14 @@ function addPoint(s: State, e: Omit<PointEntry, 'id' | 'at'>): State {
   if (e.kind === 'spend' && balance(s, e.driverId) < e.amount) return s;
   const [s2, id] = nextId(s, 'p');
   return { ...s2, points: [...s2.points, { ...e, id, at: s.now }] };
+}
+
+function markNoShow(s: State, bookingId: string): State {
+  const b = s.bookings[bookingId];
+  const u = s.users[b.riderId];
+  s = setBooking(s, b.id, { status: 'no_show' });
+  s = { ...s, users: { ...s.users, [u.id]: { ...u, noShowCount: u.noShowCount + 1 } } };
+  return notify(s, b.riderId, '탑승하지 않아 노쇼로 기록되었어요', { screen: 'X3', bookingId: b.id });
 }
 
 /** 운행 1회를 실적에 반영. 10의 배수면 포인트 지급 */
@@ -194,7 +202,7 @@ function step(s: State, a: Action): State {
         lastId: id,
         rides: {
           ...s.rides,
-          [id]: { id, driverId: a.driverId, departAt: a.departAt, terminal: a.terminal, stops: stopsFor(a.terminal), seatsOpen: a.seatsOpen, status: 'open', stopsDone: [] },
+          [id]: { id, driverId: a.driverId, departAt: a.departAt, terminal: a.terminal, stops: stopsFor(a.terminal), seatsOpen: a.seatsOpen, status: 'open' },
         },
       };
     }
@@ -269,10 +277,7 @@ function step(s: State, a: Action): State {
       s = setRide(s, ride.id, { status: 'in_progress', startedAt: s.now });
       for (const b of bs) {
         if (b.status === 'confirmed') {
-          s = setBooking(s, b.id, { status: 'no_show' });
-          const u = s.users[b.riderId];
-          s = { ...s, users: { ...s.users, [u.id]: { ...u, noShowCount: u.noShowCount + 1 } } };
-          s = notify(s, b.riderId, '탑승하지 않아 노쇼로 기록되었어요', { screen: 'X3', bookingId: b.id });
+          s = markNoShow(s, b.id);
         } else if (b.status === 'requested') {
           s = setBooking(s, b.id, { status: 'expired' });
           s = notify(s, b.riderId, '운행이 출발해 신청이 종료되었어요', { screen: 'X1', bookingId: b.id });
@@ -281,10 +286,11 @@ function step(s: State, a: Action): State {
       return s;
     }
 
-    case 'markStop': {
-      const ride = s.rides[a.rideId];
-      if (ride?.status !== 'in_progress' || !ride.stops.includes(a.station) || ride.stopsDone.includes(a.station)) return s;
-      return setRide(s, ride.id, { stopsDone: [...ride.stopsDone, a.station] });
+    case 'reportNoShow': {
+      // 출발 시각이 지나도 오지 않은 확정 탑승자를 운전자가 신고 (운행 시작 전)
+      const b = s.bookings[a.bookingId];
+      if (b?.status !== 'confirmed' || s.rides[b.rideId].status !== 'open' || s.now < s.rides[b.rideId].departAt) return s;
+      return markNoShow(s, b.id);
     }
 
     case 'arriveRide': {
@@ -324,7 +330,7 @@ function step(s: State, a: Action): State {
       const b = s.bookings[a.bookingId];
       const flag = a.by === 'rider' ? 'riderRated' : 'driverRated';
       if (!b || b[flag] || !['arrival_confirmed', 'resolved'].includes(b.status)) return s;
-      s = setBooking(s, b.id, { [flag]: true });
+      s = setBooking(s, b.id, a.by === 'rider' && a.positive !== null ? { [flag]: true, riderRating: a.positive } : { [flag]: true });
       if (a.positive === null) return s;
       const targetId = a.by === 'rider' ? s.rides[b.rideId].driverId : b.riderId;
       const u = s.users[targetId];

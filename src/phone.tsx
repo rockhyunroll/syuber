@@ -18,8 +18,8 @@ export const TABS: Record<Mode, { id: string; label: string; icon: string }[]> =
   rider: [
     { id: 'C4', label: '홈', icon: 'home' },
     { id: 'P2', label: '카풀 찾기', icon: 'search' },
-    { id: 'P7', label: '내 예약', icon: 'ticket' },
-    { id: 'P8', label: '이용 내역', icon: 'list' },
+    { id: 'P7', label: '내 예약', icon: 'calendar' },
+    { id: 'P8', label: '이용 내역', icon: 'receipt' },
     { id: 'C6', label: 'MY', icon: 'user' },
   ],
   driver: [
@@ -30,6 +30,9 @@ export const TABS: Record<Mode, { id: string; label: string; icon: string }[]> =
     { id: 'C6', label: 'MY', icon: 'user' },
   ],
 };
+
+/** 시안에서 탭바를 함께 보여 주는 하위 화면 → 강조할 탭 */
+export const TAB_OF: Record<string, string> = { C7: 'C6', D4: 'D2' };
 
 export const loggedOut = (): Session => ({ userId: null, mode: 'rider', stack: [{ id: 'C1' }] });
 export const loggedIn = (userId: string, mode: Mode): Session => ({ userId, mode, stack: [{ id: HOME[mode] }] });

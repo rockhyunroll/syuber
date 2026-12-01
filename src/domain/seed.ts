@@ -14,7 +14,7 @@ const user = (id: string, nickname: string, email: string, kind: User['kind'], u
 const roundUp = (t: number) => Math.ceil(t / (10 * MIN)) * 10 * MIN;
 
 const ride = (id: string, driverId: string, departAt: number, terminal: Station, seatsOpen: number): Ride => ({
-  id, driverId, departAt, terminal, stops: stopsFor(terminal), seatsOpen, status: 'open', stopsDone: [],
+  id, driverId, departAt, terminal, stops: stopsFor(terminal), seatsOpen, status: 'open',
 });
 
 export function seed(now: number): State {

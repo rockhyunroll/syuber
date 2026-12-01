@@ -207,6 +207,15 @@ describe('신청·확정·탑승', () => {
     expect(run(s, { type: 'cancelBooking', bookingId })).toEqual(s);
   });
 
+  test('노쇼 신고는 출발 시각이 지난 뒤, 확정 탑승자에게만 한 번', () => {
+    const { s, bookingId } = confirmed();
+    expect(run(s, { type: 'reportNoShow', bookingId })).toEqual(s); // 출발 전
+    const late = run(s, { type: 'tick', ms: 31 * MIN });
+    const s2 = run(late, { type: 'reportNoShow', bookingId }, { type: 'reportNoShow', bookingId });
+    expect(s2.bookings[bookingId].status).toBe('no_show');
+    expect(s2.users[RIDER].noShowCount).toBe(1);
+  });
+
   test('운행 취소 시 확정 예약은 운전자 취소 + 알림', () => {
     const { s, rideId, bookingId } = confirmed();
     const s2 = run(s, { type: 'cancelRide', rideId });

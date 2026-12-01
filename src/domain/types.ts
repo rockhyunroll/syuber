@@ -43,7 +43,6 @@ export interface Ride {
   stops: Station[];
   seatsOpen: number;
   status: RideStatus;
-  stopsDone: Station[];
   startedAt?: number;
   arrivedAt?: number;
   countedAt?: number;
@@ -76,6 +75,8 @@ export interface Booking {
   autoConfirmed?: boolean;
   riderRated?: boolean;
   driverRated?: boolean;
+  /** 탑승자가 운전자에게 준 평가 (true 긍정 · false 부정 · 없음 건너뜀) */
+  riderRating?: boolean;
 }
 
 export interface PointEntry {
