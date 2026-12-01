@@ -4,10 +4,10 @@ import { ITEMS, MIN, N, PICKUPS, REWARD } from '../domain/config';
 import { balance, canPostAt, checkCode } from '../domain/reduce';
 import { activeStops, bookingsOf, seatsLeft, stopsFor } from '../domain/routes';
 import { STATIONS, type Station } from '../domain/types';
-import { dayLabel, hhmm, mdw, pts, when, ymd } from '../format';
+import { dayLabel, hhmm, snapTime, mdw, pts, when, ymd } from '../format';
 import { usePhone } from '../phone';
 import { liveNow } from '../store';
-import { BottomBar, Button, Card, Chip, CodeInput, Empty, Header, Icon, InfoRows, Person, PickerBox, Pills, Seg, SelectBox, Sheet, Timeline, snapTime, type TimelineItem } from '../ui';
+import { BottomBar, Button, Card, Chip, CodeInput, Empty, Header, Icon, InfoRows, Person, PickerBox, Pills, Seg, SelectBox, Sheet, Timeline, type TimelineItem } from '../ui';
 import { latestRideOf, ridesOf } from './hooks';
 
 const md = (t: number) => mdw(t).split(' (')[0];

@@ -1,5 +1,5 @@
-import { useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import type { Tone } from './format';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { snapTime, type Tone } from './format';
 import { HOME, TABS, usePhone } from './phone';
 
 const PATHS: Record<string, string> = {
@@ -93,9 +93,12 @@ export const InfoRows = ({ rows }: { rows: [string, ReactNode][] }) => (
 );
 
 export function Sheet({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.focus(); }, []);
   return (
     <div className="sheet-bg" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className="sheet" ref={ref} tabIndex={-1} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
         <h2>{title}</h2>
         {children}
       </div>
@@ -239,13 +242,6 @@ const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
-/** HH:MM을 다음 10분 단위로 올린다 (23:50 상한) */
-export const snapTime = (v: string) => {
-  const [a, b] = v.split(':').map(Number);
-  const t = Math.min(a * 60 + Math.ceil(b / 10) * 10, 23 * 60 + 50);
-  return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`;
-};
-
 /**
  * 날짜·시각 상자 (시안 모양) + 누르면 폰 안에서 올라오는 선택 시트.
  * date: 오늘부터 7일 카드 · time: 시(0~23) · 분(10분 단위) 칩. min(HH:MM) 이전 시각은 막는다.
@@ -263,7 +259,7 @@ export function PickerBox({ type, value, onChange, display, icon, label, min }: 
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(s.now); d.setDate(d.getDate() + skip + i); return d; });
   return (
     <>
-      <button type="button" className="box picker" aria-label={label} aria-haspopup="dialog" onClick={show}>
+      <button type="button" className="box picker" aria-label={`${label} ${value}`} aria-haspopup="dialog" onClick={show}>
         <span style={{ flex: 1, textAlign: 'left' }}>{display}</span>
         {icon && <Icon name={icon} size={22} />}
       </button>

@@ -6,6 +6,12 @@ export const hhmm = (t: number) => {
   const d = new Date(t);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
+/** HH:MM을 다음 10분 단위로 올린다 (23:50 상한) */
+export const snapTime = (v: string) => {
+  const [a, b] = v.split(':').map(Number);
+  const t = Math.min(a * 60 + Math.ceil(b / 10) * 10, 23 * 60 + 50);
+  return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`;
+};
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 export const mdw = (t: number) => {
   const d = new Date(t);
