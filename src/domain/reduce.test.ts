@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { DAY, HOUR, MIN } from './config';
 import { reduce, balance, canRequest, checkCode, isSubscribed, type Action } from './reduce';
 import { activeStops, searchRides, stopsFor } from './routes';
-import { DRIVER, RIDER, PROF, seed } from './seed';
+import { DRIVER, RIDER, PROF, seed, upgrade } from './seed';
 import type { State } from './types';
 
 const T0 = new Date('2026-12-01T09:00:00+09:00').getTime();
@@ -122,6 +122,15 @@ describe('노선·검색', () => {
     expect(searchRides(s, { date: T0, from: T0, viewerId: 'u-c' }).some((r) => r.driverId === 'u-c')).toBe(false);
     const tomorrow = searchRides(s, { date: T0 + DAY, from: T0, viewerId: RIDER });
     expect(tomorrow.map((r) => r.id).sort()).toEqual(['r-tmr', 'r-tmr2']);
+  });
+
+  test('예전 규칙으로 저장된 공릉행도 불러오면 화랑대 검색에 나온다', () => {
+    const old = seed(T0);
+    old.rides['r-gong'] = { ...old.rides['r-gong'], stops: ['공릉'], meetAt: '' };
+    const s = upgrade(old);
+    expect(s.rides['r-gong'].stops).toEqual(['화랑대', '태릉입구', '공릉']);
+    expect(s.rides['r-gong'].meetAt).toBe('도서관 앞');
+    expect(searchRides(s, { date: T0, from: T0, dropoff: '화랑대', viewerId: RIDER }).some((r) => r.id === 'r-gong')).toBe(true);
   });
 
   test('신청한 예약의 승차 장소는 운전자가 정한 만남 장소', () => {

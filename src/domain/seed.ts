@@ -1,4 +1,4 @@
-import { DAY, HOUR, MIN } from './config';
+import { DAY, HOUR, MIN, PICKUPS } from './config';
 import { stopsFor } from './routes';
 import type { Ride, State, Station, User } from './types';
 
@@ -16,6 +16,14 @@ const roundUp = (t: number) => Math.ceil(t / (10 * MIN)) * 10 * MIN;
 const ride = (id: string, driverId: string, departAt: number, terminal: Station, seatsOpen: number, meetAt: string): Ride => ({
   id, driverId, departAt, terminal, stops: stopsFor(terminal), seatsOpen, meetAt, status: 'open',
 });
+
+/** 저장된 예전 데이터를 현재 규칙에 맞춘다: 정차역은 항상 현재 노선 규칙으로, 없는 만남 장소는 기본값으로 */
+export function upgrade(s: State): State {
+  const rides = Object.fromEntries(
+    Object.entries(s.rides).map(([id, r]) => [id, { ...r, stops: stopsFor(r.terminal), meetAt: r.meetAt || PICKUPS[0] }]),
+  );
+  return { ...s, rides };
+}
 
 export function seed(now: number): State {
   const t = roundUp(now);

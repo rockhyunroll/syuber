@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
 import { reduce, type Action } from './domain/reduce';
-import { seed } from './domain/seed';
+import { seed, upgrade } from './domain/seed';
 import type { State } from './domain/types';
 
 const KEY = 'syuber:v1';
@@ -9,7 +9,7 @@ function load(): State {
   try {
     const raw = localStorage.getItem(KEY);
     const s = raw ? (JSON.parse(raw) as State) : null;
-    if (s?.v === 1) return s;
+    if (s?.v === 1) return upgrade(s);
   } catch {
     // 저장소 차단·손상 시 시드로 시작 (AT-U4)
   }
