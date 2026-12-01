@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Action } from './domain/reduce';
 import type { Notification, State } from './domain/types';
 import { DAY } from './domain/config';
-import { hhmm, when } from './format';
+import { hhmm } from './format';
+import { DRIVER, VETERAN } from './domain/seed';
 import { HOME, TABS, TAB_OF, PhoneProvider, loggedIn, loggedOut, targetMode, targetScreen, type Mode, type PhoneApi, type Session } from './phone';
 import { SCREENS } from './screens';
 import { useStore } from './store';
@@ -85,7 +86,9 @@ export default function App() {
     };
   };
 
-  const users = Object.values(s.users);
+  // 패널에 보일 계정: 운전자 카풀러1 · 포인트를 모은 기존 유저 · 시연 중 가입한 신규 유저(시드 id는 'u-'로 시작)
+  const users = [s.users[DRIVER], s.users[VETERAN], ...Object.values(s.users).filter((u) => /^u\d+$/.test(u.id))].filter(Boolean);
+  const tag = (id: string) => (id === DRIVER ? '운전자' : id === VETERAN ? '포인트 보유' : '신규');
   const held = Object.values(s.rides).filter((r) => r.status === 'held');
   const switchMain = (userId: string) =>
     setUi((u) => ({ ...u, main: userId ? loggedIn(userId, defaultMode(s, userId)) : loggedOut() }));
@@ -115,20 +118,12 @@ export default function App() {
         </section>
 
         <section>
-          <h3>시연 시각</h3>
-          <p className="big">{when(s.now, Date.now())}</p>
-          <button className="pbtn" onClick={() => act('panel')({ type: 'tick', ms: DAY })}>
-            +24시간
-          </button>
-        </section>
-
-        <section>
           <h3>주 폰 계정</h3>
           <select aria-label="주 폰 계정" value={ui.main.userId ?? ''} onChange={(e) => switchMain(e.target.value)}>
             <option value="">로그아웃 (랜딩)</option>
             {users.map((u) => (
               <option key={u.id} value={u.id}>
-                {u.nickname} · {u.kind === 'staff' ? '교수' : '학생'}
+                {u.nickname} · {tag(u.id)}
               </option>
             ))}
           </select>
@@ -140,14 +135,16 @@ export default function App() {
             <option value="">닫힘</option>
             {users.map((u) => (
               <option key={u.id} value={u.id}>
-                {u.nickname}
+                {u.nickname} · {tag(u.id)}
               </option>
             ))}
           </select>
         </section>
 
         <section>
-          <h3>분쟁 결정 (관리자 대행)</h3>
+          <h3>예외 처리 (관리자 대행)</h3>
+          <button className="pbtn" onClick={() => act('panel')({ type: 'tick', ms: DAY })}>24시간 지나게 하기</button>
+          <p className="muted small" style={{ margin: '4px 0 8px' }}>도착 확인 무응답 → 자동 확인</p>
           {held.length === 0 && <p className="muted small">보류된 운행 없음</p>}
           {held.map((r) => (
             <div key={r.id} className="held">

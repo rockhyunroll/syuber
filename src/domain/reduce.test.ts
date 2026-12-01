@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { DAY, HOUR, MIN } from './config';
 import { reduce, balance, canRequest, checkCode, isSubscribed, type Action } from './reduce';
 import { activeStops, searchRides, stopsFor } from './routes';
-import { DRIVER, RIDER, PROF, seed, upgrade } from './seed';
+import { DRIVER, RIDER, PROF, VETERAN, seed, upgrade } from './seed';
 import type { State } from './types';
 
 const T0 = new Date('2026-12-01T09:00:00+09:00').getTime();
@@ -365,6 +365,16 @@ function arrivedFrom(s0: State): State {
 }
 
 describe('기프티콘 교환', () => {
+  test('기존 유저는 완료 20회 · 10,000P로 시작해 바로 교환할 수 있다', () => {
+    const s0 = seed(T0);
+    expect(s0.completedRides[VETERAN]).toBe(20);
+    expect(balance(s0, VETERAN)).toBe(10000);
+    const s = run(s0, { type: 'redeem', driverId: VETERAN, itemId: 'meal', requestId: 'v1' }, { type: 'redeem', driverId: VETERAN, itemId: 'coffee', requestId: 'v2' });
+    expect(balance(s, VETERAN)).toBe(10000 - 6000);
+    expect(run(s, { type: 'redeem', driverId: VETERAN, itemId: 'store', requestId: 'v3' })).toEqual(s); // 4,000P로 5,000P 불가
+  });
+
+
   const rich = () => run(arrived().s, { type: 'confirmArrival', bookingId: arrived().bookingId });
 
   test('AT-G1 5,000P에서 커피 교환 → 500P, DEMO 코드', () => {

@@ -1,10 +1,12 @@
-import { DAY, HOUR, MIN, PICKUPS } from './config';
+import { DAY, HOUR, MIN, PICKUPS, REWARD } from './config';
 import { stopsFor } from './routes';
 import type { Ride, State, Station, User } from './types';
 
 export const RIDER = 'u-rider';
 export const DRIVER = 'u-driver';
 export const PROF = 'u-prof';
+/** 기프티콘 교환 시연용 운전자: 완료 운행 20회 → 10,000P 보유 */
+export const VETERAN = 'u-old';
 
 const user = (id: string, nickname: string, email: string, kind: User['kind'], up: number): User => ({
   id, nickname, email, kind, noShowCount: 0, up, down: 0,
@@ -61,6 +63,7 @@ export function seed(now: number): State {
       'u-g': user('u-g', '새벽별', 'dawnstar@syuin.ac.kr', 'student', 11),
       'u-h': user('u-h', '햇살', 'sunshine@syuin.ac.kr', 'student', 9),
       'u-i': user('u-i', '초록불', 'greenlight@syuin.ac.kr', 'student', 6),
+      [VETERAN]: user(VETERAN, '기존 유저', 'veteran@syuin.ac.kr', 'student', 31),
       'u-x': user('u-x', '동승자X', 'rider-x@syuin.ac.kr', 'student', 3),
       [PROF]: user(PROF, '김교수', 'prof.kim@syuin.ac.kr', 'staff', 15),
     },
@@ -73,6 +76,7 @@ export function seed(now: number): State {
       'u-g': { driverId: 'u-g', plate: '22사 8642', model: 'K5', color: '은색', seats: 3 },
       'u-h': { driverId: 'u-h', plate: '33아 9753', model: '레이', color: '노란색', seats: 3 },
       'u-i': { driverId: 'u-i', plate: '44자 3579', model: '셀토스', color: '초록색', seats: 3 },
+      [VETERAN]: { driverId: VETERAN, plate: '55차 2020', model: '스포티지', color: '흰색', seats: 3 },
       [PROF]: { driverId: PROF, plate: '78라 1234', model: '그랜저', color: '남색', seats: 3 },
     },
     subscriptions: {
@@ -96,8 +100,12 @@ export function seed(now: number): State {
       // r-full을 마감시키는 기존 예약
       'b-x': { id: 'b-x', rideId: 'r-full', riderId: 'u-x', pickup: '도서관 앞', dropoff: '석계', code: '4821', status: 'confirmed', createdAt: now - HOUR },
     },
-    completedRides: { [DRIVER]: 9, 'u-c': 4, 'u-d': 2, 'u-e': 6, 'u-f': 3, 'u-g': 7, 'u-h': 5, 'u-i': 2, [PROF]: 0 },
-    points: [],
+    completedRides: { [DRIVER]: 9, 'u-c': 4, 'u-d': 2, 'u-e': 6, 'u-f': 3, 'u-g': 7, 'u-h': 5, 'u-i': 2, [VETERAN]: 20, [PROF]: 0 },
+    // 기존 유저: 10회 · 20회 달성 때 받은 포인트 (규칙과 같은 원장 key)
+    points: [
+      { id: 'p-old1', driverId: VETERAN, kind: 'earn', amount: REWARD, key: `milestone:${VETERAN}:1`, at: now - 20 * DAY, memo: '완료 운행 10회 달성' },
+      { id: 'p-old2', driverId: VETERAN, kind: 'earn', amount: REWARD, key: `milestone:${VETERAN}:2`, at: now - 2 * DAY, memo: '완료 운행 20회 달성' },
+    ],
     redemptions: [],
     notifications: [],
   };
