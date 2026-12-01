@@ -42,6 +42,20 @@ function arrivedTwo() {
   return { s, rideId: c.rideId, b1: c.bookingId, b2 };
 }
 
+describe('가입', () => {
+  test('학교 메일 + 새 닉네임이면 재학생 계정 생성', () => {
+    const s = run(seed(T0), { type: 'signUp', email: ' New@syuin.ac.kr ', nickname: '새친구' });
+    expect(s.users[s.lastId!]).toMatchObject({ email: 'new@syuin.ac.kr', nickname: '새친구', kind: 'student' });
+  });
+
+  test('다른 도메인·기존 메일·중복 닉네임·빈 닉네임은 거부', () => {
+    const s0 = seed(T0);
+    for (const [email, nickname] of [['a@gmail.com', 'x'], ['freshman@syuin.ac.kr', 'y'], ['b@syuin.ac.kr', '카풀러1'], ['c@syuin.ac.kr', '  ']]) {
+      expect(run(s0, { type: 'signUp', email, nickname })).toEqual(s0);
+    }
+  });
+});
+
 describe('구독', () => {
   test('AT-S2 미구독이면 신청이 만들어지지 않는다', () => {
     let s = run(seed(T0), { type: 'postRide', driverId: DRIVER, departAt: T0 + 30 * MIN, terminal: '석계', seatsOpen: 3 });
@@ -217,7 +231,7 @@ describe('실적·포인트 (멱등성)', () => {
     expect(s2.rides[rideId].status).toBe('completed');
     expect(s2.completedRides[DRIVER]).toBe(10);
     expect(s2.points.filter((p) => p.key === `milestone:${DRIVER}:1`)).toHaveLength(1);
-    expect(balance(s2, DRIVER)).toBe(5500);
+    expect(balance(s2, DRIVER)).toBe(5000);
   });
 
   test('AT-P2 도착 확인 5번 연속 → 한 번만 반영', () => {
@@ -227,7 +241,7 @@ describe('실적·포인트 (멱등성)', () => {
     const five = run(s, a, a, a, a, a);
     expect(five).toEqual(once);
     expect(five.completedRides[DRIVER]).toBe(10);
-    expect(balance(five, DRIVER)).toBe(5500);
+    expect(balance(five, DRIVER)).toBe(5000);
   });
 
   test('AT-P3 도착 버튼 반복 → 상태·알림 중복 없음', () => {
@@ -251,7 +265,7 @@ describe('실적·포인트 (멱등성)', () => {
     expect(held.completedRides[DRIVER]).toBe(9);
     const ok = run(held, { type: 'resolveDispute', rideId, accept: true });
     expect(ok.completedRides[DRIVER]).toBe(10);
-    expect(balance(ok, DRIVER)).toBe(5500);
+    expect(balance(ok, DRIVER)).toBe(5000);
     expect(run(ok, { type: 'resolveDispute', rideId, accept: true })).toEqual(ok);
   });
 
@@ -260,7 +274,7 @@ describe('실적·포인트 (멱등성)', () => {
     const v = run(s, { type: 'dispute', bookingId, reason: '기타' }, { type: 'resolveDispute', rideId, accept: false });
     expect(v.rides[rideId].status).toBe('void');
     expect(v.completedRides[DRIVER]).toBe(9);
-    expect(balance(v, DRIVER)).toBe(500);
+    expect(balance(v, DRIVER)).toBe(0);
   });
 
   test('AT-P7 24시간 무응답 → 자동 확인, 다시 +24시간은 변화 없음', () => {
@@ -279,7 +293,7 @@ describe('실적·포인트 (멱등성)', () => {
     s = { ...s, completedRides: { ...s.completedRides, [DRIVER]: 10 } };
     const c = arrivedFrom(s);
     expect(c.completedRides[DRIVER]).toBe(11);
-    expect(balance(c, DRIVER)).toBe(500);
+    expect(balance(c, DRIVER)).toBe(0);
   });
 
   test('평가는 한 번만, 건너뛰기는 수치 변화 없음', () => {
@@ -306,9 +320,9 @@ function arrivedFrom(s0: State): State {
 describe('기프티콘 교환', () => {
   const rich = () => run(arrived().s, { type: 'confirmArrival', bookingId: arrived().bookingId });
 
-  test('AT-G1 5,500P에서 커피 교환 → 1,000P, DEMO 코드', () => {
+  test('AT-G1 5,000P에서 커피 교환 → 500P, DEMO 코드', () => {
     const s = run(rich(), { type: 'redeem', driverId: DRIVER, itemId: 'coffee', requestId: 'req1' });
-    expect(balance(s, DRIVER)).toBe(1000);
+    expect(balance(s, DRIVER)).toBe(500);
     expect(s.redemptions).toHaveLength(1);
     expect(s.redemptions[0].voucherCode).toMatch(/^DEMO-[0-9A-F]{4}-[0-9A-F]{4}$/);
   });
@@ -316,7 +330,7 @@ describe('기프티콘 교환', () => {
   test('AT-G2 같은 requestId 3번 → 차감 1번', () => {
     const a: Action = { type: 'redeem', driverId: DRIVER, itemId: 'coffee', requestId: 'req1' };
     const s = run(rich(), a, a, a);
-    expect(balance(s, DRIVER)).toBe(1000);
+    expect(balance(s, DRIVER)).toBe(500);
     expect(s.redemptions).toHaveLength(1);
   });
 
@@ -324,6 +338,6 @@ describe('기프티콘 교환', () => {
     const s1 = run(rich(), { type: 'redeem', driverId: DRIVER, itemId: 'coffee', requestId: 'req1' });
     const s2 = run(s1, { type: 'redeem', driverId: DRIVER, itemId: 'store', requestId: 'req2' });
     expect(s2).toEqual(s1);
-    expect(balance(s2, DRIVER)).toBe(1000);
+    expect(balance(s2, DRIVER)).toBe(500);
   });
 });

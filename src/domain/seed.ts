@@ -53,9 +53,7 @@ export function seed(now: number): State {
       'b-x': { id: 'b-x', rideId: 'r-full', riderId: 'u-x', pickup: '도서관 앞', dropoff: '석계', code: '4821', status: 'confirmed', createdAt: now - HOUR },
     },
     completedRides: { [DRIVER]: 9, 'u-c': 4, 'u-d': 2, [PROF]: 0 },
-    points: [
-      { id: 'p-seed', driverId: DRIVER, kind: 'earn', amount: 500, key: 'seed', at: now - 7 * DAY, memo: '이전 적립(시연 데이터)' },
-    ],
+    points: [],
     redemptions: [],
     notifications: [],
   };

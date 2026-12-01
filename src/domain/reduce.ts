@@ -6,6 +6,7 @@ import type { Booking, BookingStatus, DisputeReason, PointEntry, Ride, State, St
 export type Action =
   | { type: 'reset'; now: number }
   | { type: 'tick'; ms: number }
+  | { type: 'signUp'; email: string; nickname: string }
   | { type: 'subscribe'; userId: string }
   | { type: 'toggleAutoRenew'; userId: string }
   | { type: 'postRide'; driverId: string; departAt: number; terminal: Station; seatsOpen: number }
@@ -27,6 +28,13 @@ export type Action =
   | { type: 'readNotifications'; userId: string };
 
 // ---------- 조회 (UI와 사전 조건이 같이 쓴다) ----------
+
+export const SCHOOL_DOMAIN = '@syuin.ac.kr';
+export const isSchoolEmail = (email: string) => /^[^\s@]+@syuin\.ac\.kr$/.test(email.trim());
+export const findUserByEmail = (s: State, email: string) =>
+  Object.values(s.users).find((u) => u.email === email.trim().toLowerCase());
+export const nicknameTaken = (s: State, nickname: string) =>
+  Object.values(s.users).some((u) => u.nickname === nickname.trim());
 
 export const isSubscribed = (s: State, userId: string): boolean => {
   const sub = s.subscriptions[userId];
@@ -148,6 +156,15 @@ function step(s: State, a: Action): State {
 
     case 'tick':
       return { ...s, now: s.now + a.ms, clockOffset: s.clockOffset + a.ms };
+
+    case 'signUp': {
+      const email = a.email.trim().toLowerCase();
+      const nickname = a.nickname.trim();
+      if (!isSchoolEmail(email) || findUserByEmail(s, email) || !nickname || nicknameTaken(s, nickname)) return s;
+      let id: string;
+      [s, id] = nextId(s, 'u');
+      return { ...s, lastId: id, users: { ...s.users, [id]: { id, nickname, email, kind: 'student', noShowCount: 0, up: 0, down: 0 } } };
+    }
 
     case 'subscribe': {
       if (isSubscribed(s, a.userId) || s.users[a.userId]?.kind !== 'student') return s;
