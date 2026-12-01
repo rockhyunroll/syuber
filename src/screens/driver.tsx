@@ -7,7 +7,7 @@ import { STATIONS, type Station } from '../domain/types';
 import { dayLabel, hhmm, mdw, pts, when, ymd } from '../format';
 import { usePhone } from '../phone';
 import { liveNow } from '../store';
-import { BottomBar, Button, Card, Chip, CodeInput, Empty, Header, Icon, InfoRows, Person, PickerBox, Pills, Seg, SelectBox, Sheet, Timeline, type TimelineItem } from '../ui';
+import { BottomBar, Button, Card, Chip, CodeInput, Empty, Header, Icon, InfoRows, Person, PickerBox, Pills, Seg, SelectBox, Sheet, Timeline, snapTime, type TimelineItem } from '../ui';
 import { latestRideOf, ridesOf } from './hooks';
 
 const md = (t: number) => mdw(t).split(' (')[0];
@@ -91,6 +91,7 @@ export function PostRide() {
   const [meetAt, setMeetAt] = useState<string | null>(null);
   const [err, setErr] = useState('');
   if (!v) return <><Header title="운행 등록" /><Empty text="차량 · 자격 승인 후 등록할 수 있어요" action={<Button kind="outline" small style={{ width: 'auto' }} onClick={() => push('D1')}>등록 상태 보기</Button>} /></>;
+  const nowMin = hhmm(liveNow(s) + MIN); // 게시 검사는 '지금보다 뒤'이므로 1분 뒤부터
   const [h, m] = time.split(':').map(Number);
   const departAt = new Date(`${date}T00:00:00`).setHours(h || 0, m || 0, 0, 0);
   const post = () => {
@@ -107,8 +108,9 @@ export function PostRide() {
           <p className="label">출발 시각</p>
         </div>
         <div className="row-2" style={{ marginTop: -6 }}>
-          <PickerBox type="date" label="날짜" value={date} display={mdw(new Date(`${date}T00:00:00`).getTime())} onChange={(x) => { setDate(x); setErr(''); }} />
-          <PickerBox type="time" label="출발 시각" value={time} display={time} min={date === localDate(s.now) ? hhmm(s.now) : undefined}
+          <PickerBox type="date" label="날짜" value={date} display={mdw(new Date(`${date}T00:00:00`).getTime())} min={nowMin}
+            onChange={(x) => { setDate(x); if (x === localDate(s.now) && time < nowMin) setTime(snapTime(nowMin)); setErr(''); }} />
+          <PickerBox type="time" label="출발 시각" value={time} display={time} min={date === localDate(s.now) ? nowMin : undefined}
             onChange={(x) => { setTime(x); setErr(''); }} />
         </div>
         {err && <p className="err" role="alert">{err}</p>}

@@ -239,6 +239,13 @@ const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
+/** HH:MM을 다음 10분 단위로 올린다 (23:50 상한) */
+export const snapTime = (v: string) => {
+  const [a, b] = v.split(':').map(Number);
+  const t = Math.min(a * 60 + Math.ceil(b / 10) * 10, 23 * 60 + 50);
+  return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`;
+};
+
 /**
  * 날짜·시각 상자 (시안 모양) + 누르면 폰 안에서 올라오는 선택 시트.
  * date: 오늘부터 7일 카드 · time: 시(0~23) · 분(10분 단위) 칩. min(HH:MM) 이전 시각은 막는다.
@@ -247,11 +254,13 @@ export function PickerBox({ type, value, onChange, display, icon, label, min }: 
   const { s } = usePhone();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
-  const show = () => { setDraft(value); setOpen(true); };
+  const show = () => { setDraft(type === 'time' ? snapTime(value) : value); setOpen(true); };
   const [h, m] = (draft || '00:00').split(':').map(Number);
   const minMin = min ? Number(min.slice(0, 2)) * 60 + Number(min.slice(3)) : -1;
   const tooEarly = (hh: number, mm: number) => hh * 60 + mm < minMin;
-  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(s.now); d.setDate(d.getDate() + i); return d; });
+  // 오늘 남은 시각이 없으면(min이 23:50 뒤) 날짜 카드에서 오늘을 뺀다
+  const skip = type === 'date' && minMin > 23 * 60 + 50 ? 1 : 0;
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(s.now); d.setDate(d.getDate() + skip + i); return d; });
   return (
     <>
       <button type="button" className="box picker" aria-label={label} aria-haspopup="dialog" onClick={show}>
@@ -262,7 +271,8 @@ export function PickerBox({ type, value, onChange, display, icon, label, min }: 
         <Sheet title={type === 'date' ? '날짜 선택' : '시각 선택'} onClose={() => setOpen(false)}>
           {type === 'date' ? (
             <div className="day-grid" role="radiogroup" aria-label="날짜">
-              {days.map((d, i) => {
+              {days.map((d, k) => {
+                const i = k + skip;
                 const v = isoDay(d);
                 return (
                   <button key={v} role="radio" aria-checked={draft === v} className={draft === v ? 'on' : ''} onClick={() => setDraft(v)}>
