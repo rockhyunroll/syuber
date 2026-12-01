@@ -3,6 +3,7 @@ import type { Action } from './domain/reduce';
 import type { Notification, State } from './domain/types';
 import { DAY } from './domain/config';
 import { hhmm } from './format';
+import { Guide } from './Guide';
 import { DRIVER, VETERAN } from './domain/seed';
 import { HOME, TABS, TAB_OF, PhoneProvider, loggedIn, loggedOut, targetMode, targetScreen, type Mode, type PhoneApi, type Session } from './phone';
 import { SCREENS } from './screens';
@@ -43,6 +44,22 @@ export default function App() {
   const auto = useFit(ui.other ? 2 : 1, narrow);
   const fit = manual ?? auto;
   const [panelOpen, setPanelOpen] = useState(false);
+  // 처음 접속한 브라우저에서는 안내를 한 번 보여 준다 (저장소를 못 쓰면 매번 보여 준다)
+  const [guide, setGuide] = useState(() => {
+    try {
+      return !localStorage.getItem(GUIDE_KEY);
+    } catch {
+      return true;
+    }
+  });
+  const closeGuide = () => {
+    setGuide(false);
+    try {
+      localStorage.setItem(GUIDE_KEY, '1');
+    } catch {
+      /* 저장 불가 환경 */
+    }
+  };
   // 좁은 화면(모바일)에서는 폰이 세로로 쌓이므로 상대 폰이 나타나면 그쪽으로 스크롤한다
   useEffect(() => {
     if (narrow && ui.other) document.querySelector('.phone-wrap.other')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -110,11 +127,16 @@ export default function App() {
         {ui.other && <Phone api={api('other', ui.other)} label="상대 폰" other fit={fit} onClose={() => setUi((u) => ({ ...u, other: null }))} />}
       </main>
 
+      {guide && <Guide narrow={narrow} onClose={closeGuide} />}
       <button className="panel-fab" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen}>{panelOpen ? '닫기' : '시연 패널'}</button>
       {panelOpen && <div className="panel-bg" onClick={() => setPanelOpen(false)} />}
       <aside className={`panel ${panelOpen ? 'open' : ''}`} aria-label="시연 패널">
         <h2>시연 패널</h2>
         <p className="muted small">발표자용 · 앱 화면이 아님</p>
+
+        <section>
+          <button className="pbtn" onClick={() => { setPanelOpen(false); setGuide(true); }}>시연 안내 보기</button>
+        </section>
 
         <section>
           <h3>폰 크기</h3>
@@ -250,6 +272,7 @@ function useFit(phones: number, narrow: boolean) {
 }
 
 const SIZE_KEY = 'syuber:size2';
+const GUIDE_KEY = 'syuber:guide-seen';
 /** 발표자가 패널에서 직접 정한 폰 크기 (실제 배율 0.3~1). null이면 창에 맞춘 자동 크기 */
 function useSizeManual() {
   const [v, setV] = useState<number | null>(() => {
