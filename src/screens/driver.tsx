@@ -108,7 +108,8 @@ export function PostRide() {
         </div>
         <div className="row-2" style={{ marginTop: -6 }}>
           <PickerBox type="date" label="날짜" value={date} display={mdw(new Date(`${date}T00:00:00`).getTime())} onChange={(x) => { setDate(x); setErr(''); }} />
-          <PickerBox type="time" label="출발 시각" value={time} display={time} onChange={(x) => { setTime(x); setErr(''); }} />
+          <PickerBox type="time" label="출발 시각" value={time} display={time} min={date === localDate(s.now) ? hhmm(s.now) : undefined}
+            onChange={(x) => { setTime(x); setErr(''); }} />
         </div>
         {err && <p className="err" role="alert">{err}</p>}
         <p className="label">종착역</p>

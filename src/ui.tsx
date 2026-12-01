@@ -1,4 +1,4 @@
-import { useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { Tone } from './format';
 import { HOME, TABS, usePhone } from './phone';
 
@@ -235,15 +235,71 @@ export const Toggle = ({ on, onChange, label }: { on: boolean; onChange: (v: boo
   <button className={`toggle ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />
 );
 
-/** 날짜·시각 상자: 시안 문구를 보여 주고, 누르면 브라우저 선택기를 연다 */
-export function PickerBox({ type, value, onChange, display, icon, label }: { type: 'date' | 'time'; value: string; onChange: (v: string) => void; display: ReactNode; icon?: string; label: string }) {
-  const ref = useRef<HTMLInputElement>(null);
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const isoDay = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+/**
+ * 날짜·시각 상자 (시안 모양) + 누르면 폰 안에서 올라오는 선택 시트.
+ * date: 오늘부터 7일 카드 · time: 시(0~23) · 분(10분 단위) 칩. min(HH:MM) 이전 시각은 막는다.
+ */
+export function PickerBox({ type, value, onChange, display, icon, label, min }: { type: 'date' | 'time'; value: string; onChange: (v: string) => void; display: ReactNode; icon?: string; label: string; min?: string }) {
+  const { s } = usePhone();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const show = () => { setDraft(value); setOpen(true); };
+  const [h, m] = (draft || '00:00').split(':').map(Number);
+  const minMin = min ? Number(min.slice(0, 2)) * 60 + Number(min.slice(3)) : -1;
+  const tooEarly = (hh: number, mm: number) => hh * 60 + mm < minMin;
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(s.now); d.setDate(d.getDate() + i); return d; });
   return (
-    <div className="box" style={{ position: 'relative', cursor: 'pointer' }} onClick={() => ref.current?.showPicker?.()}>
-      <span style={{ flex: 1 }}>{display}</span>
-      {icon && <Icon name={icon} size={22} />}
-      <input ref={ref} type={type} aria-label={label} value={value} onChange={(e) => e.target.value && onChange(e.target.value)} style={{ position: 'absolute', inset: 0, opacity: 0, pointerEvents: 'none' }} />
-    </div>
+    <>
+      <button type="button" className="box picker" aria-label={label} aria-haspopup="dialog" onClick={show}>
+        <span style={{ flex: 1, textAlign: 'left' }}>{display}</span>
+        {icon && <Icon name={icon} size={22} />}
+      </button>
+      {open && (
+        <Sheet title={type === 'date' ? '날짜 선택' : '시각 선택'} onClose={() => setOpen(false)}>
+          {type === 'date' ? (
+            <div className="day-grid" role="radiogroup" aria-label="날짜">
+              {days.map((d, i) => {
+                const v = isoDay(d);
+                return (
+                  <button key={v} role="radio" aria-checked={draft === v} className={draft === v ? 'on' : ''} onClick={() => setDraft(v)}>
+                    <small>{i === 0 ? '오늘' : i === 1 ? '내일' : DOW[d.getDay()]}</small>
+                    <b>{d.getDate()}</b>
+                    <small>{d.getMonth() + 1}월</small>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <>
+              <p className="label" style={{ marginTop: 0 }}>시</p>
+              <div className="chip-grid six" role="radiogroup" aria-label="시">
+                {Array.from({ length: 24 }, (_, hh) => (
+                  <button key={hh} role="radio" aria-checked={hh === h} disabled={tooEarly(hh, 50)} className={hh === h ? 'on' : ''}
+                    onClick={() => setDraft(`${pad2(hh)}:${pad2(tooEarly(hh, m) ? Math.ceil((minMin % 60) / 10) * 10 % 60 : m)}`)}>
+                    {hh}시
+                  </button>
+                ))}
+              </div>
+              <p className="label">분</p>
+              <div className="chip-grid six" role="radiogroup" aria-label="분">
+                {[0, 10, 20, 30, 40, 50].map((mm) => (
+                  <button key={mm} role="radio" aria-checked={mm === m} disabled={tooEarly(h, mm)} className={mm === m ? 'on' : ''} onClick={() => setDraft(`${pad2(h)}:${pad2(mm)}`)}>
+                    {pad2(mm)}분
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <Button disabled={type === 'time' && tooEarly(h, m)} onClick={() => { onChange(draft); setOpen(false); }}>
+            {type === 'date' ? '선택' : `${draft} 선택`}
+          </Button>
+        </Sheet>
+      )}
+    </>
   );
 }
 
