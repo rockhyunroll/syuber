@@ -2,3 +2,4 @@ node_modules/
 dist/
 참고자료/
 *.pptx
+.playwright-mcp/

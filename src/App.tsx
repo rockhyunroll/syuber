@@ -1,0 +1,221 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Action } from './domain/reduce';
+import type { Notification } from './domain/types';
+import { DAY } from './domain/config';
+import { hhmm, when } from './format';
+import { HOME, TABS, PhoneProvider, loggedIn, loggedOut, targetMode, targetScreen, type Mode, type PhoneApi, type Session } from './phone';
+import { SCREENS } from './screens';
+import { useStore } from './store';
+import { Icon } from './ui';
+
+type Slot = 'main' | 'other';
+interface Ui {
+  main: Session;
+  other: Session | null;
+}
+
+const UI_KEY = 'syuber:ui';
+const loadUi = (): Ui => {
+  try {
+    const u = JSON.parse(localStorage.getItem(UI_KEY) ?? 'null') as Ui | null;
+    if (u?.main?.stack?.length) return u;
+  } catch {
+    /* 기본값 사용 */
+  }
+  return { main: loggedOut(), other: null };
+};
+
+const defaultMode = (kind: string | undefined): Mode => (kind === 'staff' ? 'driver' : 'rider');
+
+export default function App() {
+  const { s, dispatch } = useStore();
+  const [ui, setUi] = useState<Ui>(loadUi);
+  const pending = useRef<{ origin: Slot | 'panel'; before: number } | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(UI_KEY, JSON.stringify(ui));
+    } catch {
+      /* 저장 불가 환경 */
+    }
+  }, [ui]);
+
+  const setSession = (slot: Slot, f: (x: Session) => Session) =>
+    setUi((u) => (slot === 'main' ? { ...u, main: f(u.main) } : u.other ? { ...u, other: f(u.other) } : u));
+
+  const act = (origin: Slot | 'panel') => (a: Action) => {
+    pending.current = { origin, before: s.notifications.length };
+    dispatch(a);
+  };
+
+  // 상대 역할에게 할 일이 생기면 그 사용자의 폰에 해당 화면을 연다 (02 문서 §5)
+  useEffect(() => {
+    const p = pending.current;
+    if (!p) return;
+    pending.current = null;
+    const fresh = s.notifications.slice(p.before);
+    if (!fresh.length) return;
+    setUi((u) => fresh.reduce((acc, n) => route(acc, n, p.origin), u));
+  }, [s.notifications]);
+
+  const api = (slot: Slot, session: Session): PhoneApi => {
+    const set = (f: (x: Session) => Session) => setSession(slot, f);
+    return {
+      s,
+      me: session.userId ? s.users[session.userId] ?? null : null,
+      session,
+      screen: session.stack[session.stack.length - 1],
+      push: (id, p) => set((x) => ({ ...x, stack: [...x.stack, { id, p }] })),
+      replace: (id, p) => set((x) => ({ ...x, stack: [...x.stack.slice(0, -1), { id, p }] })),
+      back: () => set((x) => (x.stack.length > 1 ? { ...x, stack: x.stack.slice(0, -1) } : x)),
+      tab: (id) => set((x) => ({ ...x, stack: [{ id }] })),
+      setMode: (m) => set((x) => ({ ...x, mode: m, stack: [{ id: HOME[m] }] })),
+      login: (userId, mode) => set(() => loggedIn(userId, mode)),
+      logout: () => set(() => loggedOut()),
+      act: act(slot),
+    };
+  };
+
+  const users = Object.values(s.users);
+  const held = Object.values(s.rides).filter((r) => r.status === 'held');
+  const switchMain = (userId: string) =>
+    setUi((u) => ({ ...u, main: userId ? loggedIn(userId, defaultMode(s.users[userId]?.kind)) : loggedOut() }));
+  const openOther = (userId: string) =>
+    setUi((u) => ({ ...u, other: userId ? loggedIn(userId, defaultMode(s.users[userId]?.kind)) : null }));
+
+  return (
+    <div className="app">
+      <main className={`stage ${ui.other ? 'two' : ''}`}>
+        <Phone api={api('main', ui.main)} label="주 폰" />
+        {ui.other && <Phone api={api('other', ui.other)} label="상대 폰" other onClose={() => setUi((u) => ({ ...u, other: null }))} />}
+      </main>
+
+      <aside className="panel" aria-label="시연 패널">
+        <h2>시연 패널</h2>
+        <p className="muted small">발표자용 · 앱 화면이 아님</p>
+
+        <section>
+          <h3>시연 시각</h3>
+          <p className="big">{when(s.now, Date.now())}</p>
+          <button className="pbtn" onClick={() => act('panel')({ type: 'tick', ms: DAY })}>
+            +24시간
+          </button>
+        </section>
+
+        <section>
+          <h3>주 폰 계정</h3>
+          <select value={ui.main.userId ?? ''} onChange={(e) => switchMain(e.target.value)}>
+            <option value="">로그아웃 (랜딩)</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.nickname} · {u.kind === 'staff' ? '교수' : '학생'}
+              </option>
+            ))}
+          </select>
+        </section>
+
+        <section>
+          <h3>상대 폰</h3>
+          <select value={ui.other?.userId ?? ''} onChange={(e) => openOther(e.target.value)}>
+            <option value="">닫힘</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.nickname}
+              </option>
+            ))}
+          </select>
+        </section>
+
+        <section>
+          <h3>분쟁 결정 (관리자 대행)</h3>
+          {held.length === 0 && <p className="muted small">보류된 운행 없음</p>}
+          {held.map((r) => (
+            <div key={r.id} className="held">
+              <p className="small">
+                {s.users[r.driverId].nickname} · 학교→{r.terminal} {hhmm(r.departAt)}
+              </p>
+              <button className="pbtn" onClick={() => act('panel')({ type: 'resolveDispute', rideId: r.id, accept: true })}>
+                실적 인정
+              </button>
+              <button className="pbtn" onClick={() => act('panel')({ type: 'resolveDispute', rideId: r.id, accept: false })}>
+                불인정
+              </button>
+            </div>
+          ))}
+        </section>
+
+        <section>
+          <button
+            className="pbtn danger"
+            onClick={() => {
+              if (!confirm('시연 데이터를 처음 상태로 되돌릴까요?')) return;
+              dispatch({ type: 'reset', now: Date.now() });
+              setUi({ main: loggedOut(), other: null });
+            }}
+          >
+            초기화
+          </button>
+        </section>
+      </aside>
+    </div>
+  );
+}
+
+/** 알림 1건을 보고 어느 폰에 어떤 화면을 띄울지 정한다 */
+function route(u: Ui, n: Notification, origin: Slot | 'panel'): Ui {
+  const screen = targetScreen(n.target);
+  const mode = targetMode(n.target);
+  const open = (x: Session): Session => {
+    const top = x.stack[x.stack.length - 1];
+    if (top.id === screen.id && JSON.stringify(top.p ?? {}) === JSON.stringify(screen.p ?? {})) return x;
+    return x.mode === mode ? { ...x, stack: [...x.stack, screen] } : { ...x, mode, stack: [{ id: HOME[mode] }, screen] };
+  };
+  if (u.main.userId === n.userId) return origin === 'main' ? u : { ...u, main: open(u.main) };
+  if (u.other?.userId === n.userId) return origin === 'other' ? u : { ...u, other: open(u.other) };
+  return { ...u, other: open(loggedIn(n.userId, mode)) };
+}
+
+function Phone({ api, label, other, onClose }: { api: PhoneApi; label: string; other?: boolean; onClose?: () => void }) {
+  const { session, screen, s } = api;
+  const needsLogin = !['C1', 'C2', 'C3'].includes(screen.id);
+  const View = needsLogin && !api.me ? SCREENS.C1 : SCREENS[screen.id] ?? Missing;
+  const tabs = TABS[session.mode];
+  const showTabs = api.me && session.stack.length === 1 && tabs.some((t) => t.id === screen.id);
+  return (
+    <div className={`phone-wrap ${other ? 'other' : ''}`}>
+      <div className="phone-label">
+        {label}
+        {api.me && ` · ${api.me.nickname} (${session.mode === 'rider' ? '탑승자' : '운전자'})`}
+        {onClose && (
+          <button className="icon-btn small" onClick={onClose} aria-label="상대 폰 닫기">
+            <Icon name="close" size={16} />
+          </button>
+        )}
+      </div>
+      <div className="phone">
+        <div className="statusbar">
+          <span>{hhmm(s.now)}</span>
+          <span className="island" />
+          <span className="sig">●●● ▮</span>
+        </div>
+        <PhoneProvider api={api}>
+          <div className="screen" key={session.stack.length + screen.id}>
+            <View />
+          </div>
+          {showTabs && (
+            <nav className="tabbar">
+              {tabs.map((t) => (
+                <button key={t.id} className={t.id === screen.id ? 'on' : ''} onClick={() => api.tab(t.id)}>
+                  <Icon name={t.icon} />
+                  <span>{t.label}</span>
+                </button>
+              ))}
+            </nav>
+          )}
+        </PhoneProvider>
+      </div>
+    </div>
+  );
+}
+
+const Missing = () => <p style={{ padding: 24 }}>준비 중인 화면</p>;

@@ -1,0 +1,42 @@
+import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
+import { reduce, type Action } from './domain/reduce';
+import { seed } from './domain/seed';
+import type { State } from './domain/types';
+
+const KEY = 'syuber:v1';
+
+function load(): State {
+  try {
+    const raw = localStorage.getItem(KEY);
+    const s = raw ? (JSON.parse(raw) as State) : null;
+    if (s?.v === 1) return s;
+  } catch {
+    // 저장소 차단·손상 시 시드로 시작 (AT-U4)
+  }
+  return seed(Date.now());
+}
+
+function save(s: State) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s));
+  } catch {
+    // 저장 불가 환경: 메모리 상태로만 동작
+  }
+}
+
+// 모든 액션 직전에 시연 시계를 실제 시각 + 오프셋으로 맞춘다 (reducer는 s.now만 본다)
+const withClock = (s: State, a: Action) => reduce({ ...s, now: Math.max(s.now, Date.now() + s.clockOffset) }, a);
+
+const Ctx = createContext<{ s: State; dispatch: (a: Action) => void } | null>(null);
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [s, dispatch] = useReducer(withClock, undefined, load);
+  useEffect(() => save(s), [s]);
+  useEffect(() => {
+    const t = setInterval(() => dispatch({ type: 'tick', ms: 0 }), 15_000); // 시계 갱신 + 시간 경과 처리
+    return () => clearInterval(t);
+  }, []);
+  return <Ctx.Provider value={{ s, dispatch }}>{children}</Ctx.Provider>;
+}
+
+export const useStore = () => useContext(Ctx)!;

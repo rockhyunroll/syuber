@@ -34,7 +34,7 @@ export const activeStops = (s: State, ride: Ride): Station[] => {
 export interface SearchQuery {
   date: number; // 그 날짜 안의 아무 시각
   from: number; // 이 시각 이후 출발
-  dropoff: Station;
+  dropoff?: Station; // 없으면 전체
   viewerId: string;
 }
 
@@ -49,6 +49,6 @@ export const searchRides = (s: State, q: SearchQuery): Ride[] =>
         sameDay(r.departAt, q.date) &&
         r.departAt >= q.from &&
         r.departAt > s.now &&
-        r.stops.includes(q.dropoff),
+        (!q.dropoff || r.stops.includes(q.dropoff)),
     )
     .sort((a, b) => a.departAt - b.departAt);
