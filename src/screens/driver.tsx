@@ -148,7 +148,7 @@ function RouteSheet({ terminal, onClose }: { terminal: Station; onClose: () => v
           ...stops.map<TimelineItem>((st) => ({ t: <>{st} {st !== terminal ? <Chip tone="blue">자동 포함</Chip> : <small>종착역</small>}</>, state: st === terminal ? 'now' : undefined })),
         ]}
       />
-      <div className="notice" style={{ fontSize: 14 }}><b>노선 규칙</b> 별내를 뺀 모든 노선은 화랑대 → 태릉입구를 지나요. 태릉입구에서 좌회전 먹골 · 우회전 공릉 · 직진 석계. 별내는 반대 방향 단독 노선이에요.</div>
+      <div className="notice" style={{ fontSize: 14 }}><b>노선 규칙</b> 석계행만 화랑대 → 태릉입구를 지나며 서요. 공릉 · 먹골 · 별내행은 중간에 서지 않는 단독 노선이에요.</div>
       <p className="small muted">내리는 탑승자가 없는 중간역은 정차하지 않아요</p>
       <Button onClick={onClose}>확인</Button>
     </Sheet>

@@ -98,17 +98,17 @@ describe('노선·검색', () => {
   test('AT-R1 정차역 자동 구성', () => {
     expect(stopsFor('석계')).toEqual(['화랑대', '태릉입구', '석계']);
     expect(stopsFor('태릉입구')).toEqual(['화랑대', '태릉입구']);
-    expect(stopsFor('공릉')).toEqual(['화랑대', '태릉입구', '공릉']);
-    expect(stopsFor('먹골')).toEqual(['화랑대', '태릉입구', '먹골']);
+    expect(stopsFor('공릉')).toEqual(['공릉']);
+    expect(stopsFor('먹골')).toEqual(['먹골']);
     expect(stopsFor('별내')).toEqual(['별내']);
   });
 
-  test('AT-R2 화랑대·태릉입구로 검색하면 별내를 뺀 모든 노선이 나온다', () => {
+  test('AT-R2 화랑대·태릉입구로 검색하면 석계행(과 그 역 종착)만 나온다', () => {
     const s = seed(T0);
     for (const stop of ['화랑대', '태릉입구'] as const) {
       const found = searchRides(s, { date: T0, from: T0, dropoff: stop, viewerId: RIDER });
       expect(found.every((r) => r.stops.includes(stop))).toBe(true);
-      expect(new Set(found.map((r) => r.terminal))).toEqual(new Set(['석계', '먹골', '공릉', '태릉입구', ...(stop === '화랑대' ? ['화랑대'] : [])]));
+      expect(new Set(found.map((r) => r.terminal))).toEqual(new Set(['석계', '태릉입구', ...(stop === '화랑대' ? ['화랑대'] : [])]));
     }
     const gong = searchRides(s, { date: T0, from: T0, dropoff: '공릉', viewerId: RIDER });
     expect(gong.length).toBeGreaterThan(2);
@@ -134,17 +134,17 @@ describe('노선·검색', () => {
     expect(tomorrow.every((r) => new Date(r.departAt).getDate() === new Date(T0 + DAY).getDate())).toBe(true);
   });
 
-  test('예전 규칙으로 저장된 공릉행도 불러오면 화랑대 검색에 나온다', () => {
+  test('예전 규칙으로 저장된 공릉행도 불러오면 중간역 없이 단독 노선이 된다', () => {
     const old = seed(T0);
-    old.rides['r-gong'] = { ...old.rides['r-gong'], stops: ['공릉'], meetAt: '' };
+    old.rides['r-gong'] = { ...old.rides['r-gong'], stops: ['화랑대', '태릉입구', '공릉'], meetAt: '' };
     const s = upgrade(old);
-    expect(s.rides['r-gong'].stops).toEqual(['화랑대', '태릉입구', '공릉']);
+    expect(s.rides['r-gong'].stops).toEqual(['공릉']);
     expect(s.rides['r-gong'].meetAt).toBe('도서관 앞');
-    expect(searchRides(s, { date: T0, from: T0, dropoff: '화랑대', viewerId: RIDER }).some((r) => r.id === 'r-gong')).toBe(true);
+    expect(searchRides(s, { date: T0, from: T0, dropoff: '화랑대', viewerId: RIDER }).some((r) => r.id === 'r-gong')).toBe(false);
   });
 
   test('신청한 예약의 승차 장소는 운전자가 정한 만남 장소', () => {
-    let s = run(seed(T0), { type: 'subscribe', userId: RIDER }, { type: 'requestBooking', riderId: RIDER, rideId: 'r-gong', dropoff: '태릉입구' });
+    let s = run(seed(T0), { type: 'subscribe', userId: RIDER }, { type: 'requestBooking', riderId: RIDER, rideId: 'r-gong', dropoff: '공릉' });
     expect(s.bookings[s.lastId!].pickup).toBe('정문 버스정류장');
     s = run(s, { type: 'postRide', driverId: DRIVER, departAt: T0 + HOUR, terminal: '석계', seatsOpen: 3, meetAt: '바울관 옆' });
     expect(s.rides[s.lastId!].meetAt).toBe('바울관 옆');
