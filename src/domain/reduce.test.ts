@@ -143,6 +143,16 @@ describe('노선·검색', () => {
     expect(searchRides(s, { date: T0, from: T0, dropoff: '화랑대', viewerId: RIDER }).some((r) => r.id === 'r-gong')).toBe(false);
   });
 
+  test('며칠 뒤 다시 열면 기존 기록은 두고 지금 기준 운행을 새로 채운다', () => {
+    const later = T0 + 3 * DAY;
+    const s = upgrade(seed(T0), later);
+    expect(s.now).toBe(later);
+    expect(s.bookings['b-x']).toBeDefined();
+    expect(s.rides['r-full']).toBeDefined();
+    expect(searchRides(s, { date: later, from: later, viewerId: RIDER }).length).toBeGreaterThan(0);
+    expect(Object.keys(upgrade(seed(T0), T0 + MIN).rides).length).toBe(Object.keys(seed(T0).rides).length); // 아직 남은 운행이 있으면 그대로
+  });
+
   test('신청한 예약의 승차 장소는 운전자가 정한 만남 장소', () => {
     let s = run(seed(T0), { type: 'subscribe', userId: RIDER }, { type: 'requestBooking', riderId: RIDER, rideId: 'r-gong', dropoff: '공릉' });
     expect(s.bookings[s.lastId!].pickup).toBe('정문 버스정류장');

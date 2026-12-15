@@ -9,7 +9,7 @@ function load(): State {
   try {
     const raw = localStorage.getItem(KEY);
     const s = raw ? (JSON.parse(raw) as State) : null;
-    if (s?.v === 1) return upgrade(s);
+    if (s?.v === 1) return upgrade(s, Date.now() + (s.clockOffset ?? 0));
   } catch {
     // 저장소 차단·손상 시 시드로 시작 (AT-U4)
   }

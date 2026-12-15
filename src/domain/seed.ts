@@ -19,22 +19,25 @@ const ride = (id: string, driverId: string, departAt: number, terminal: Station,
   id, driverId, departAt, terminal, stops: stopsFor(terminal), seatsOpen, meetAt, status: 'open',
 });
 
-/** 저장된 예전 데이터를 현재 규칙에 맞춘다: 정차역은 항상 현재 노선 규칙으로, 없는 만남 장소는 기본값으로 */
-export function upgrade(s: State): State {
+/** 저장된 예전 데이터를 현재 규칙에 맞춘다: 정차역은 항상 현재 노선 규칙으로, 없는 만남 장소는 기본값으로.
+ *  다시 방문했을 때 앞으로 출발할 운행이 없으면 지금 기준으로 검색용 운행을 새로 채운다 (기존 기록은 유지) */
+export function upgrade(s: State, now = s.now): State {
   const rides = Object.fromEntries(
     Object.entries(s.rides).map(([id, r]) => [id, { ...r, stops: stopsFor(r.terminal), meetAt: r.meetAt || PICKUPS[0] }]),
   );
-  return { ...s, rides, registrations: s.registrations ?? {} };
+  const t = roundUp(now);
+  const fresh = Object.values(rides).some((r) => r.status === 'open' && r.departAt > now) ? {} : fillRides(now, t, `r-f${t}-`);
+  return { ...s, now: Math.max(s.now, now), rides: { ...rides, ...fresh }, registrations: s.registrations ?? {} };
 }
 
 const FILL_DRIVERS = ['u-c', 'u-d', 'u-e', 'u-f', 'u-g', 'u-h', 'u-i', PROF];
 const FILL_LINES: Station[] = ['석계', '공릉', '먹골', '태릉입구', '화랑대', '별내'];
 
 /** 검색 화면이 비지 않도록 채우는 운행: 오늘은 지금부터 6시간 동안 15분 간격, 내일은 등교·퇴근 시간대 */
-function fillRides(now: number, t: number): Record<string, Ride> {
+function fillRides(now: number, t: number, prefix = 'r-f'): Record<string, Ride> {
   const out: Record<string, Ride> = {};
   const add = (k: number, departAt: number) => {
-    const id = `r-f${k}`;
+    const id = `${prefix}${k}`;
     const driver = FILL_DRIVERS[k % FILL_DRIVERS.length];
     out[id] = ride(id, driver, departAt, FILL_LINES[k % FILL_LINES.length], [3, 2, 3, 1][k % 4], PICKUPS[k % PICKUPS.length]);
   };
